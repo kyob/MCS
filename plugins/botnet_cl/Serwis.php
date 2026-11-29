@@ -7,6 +7,7 @@ use App\Libraries\ImportKoperta;
 use App\Libraries\IncydentZapis;
 use App\Libraries\Siec\AsMatcher;
 use App\Libraries\StanGodzinny;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -77,20 +78,22 @@ final class Serwis
         }
 
         $sparsowane = $this->parser->parsuj($pobrane['body']);
-        if (! $sparsowane['ok']) {
-            return $this->koniecBlad($zapisany['bledy_z_rzedu'], 'botnet.cl: ' . $sparsowane['blad']);
-        }
-
-        $incydenty = $this->dopasowanie->incydenty($sparsowane['obserwacje'], $this->matcher->cidry());
-        $importId  = null;
+        $importId = null;
         try {
             $importId = $this->koperta->rozpocznij(self::ZRODLO, null, null, [
-                'opis' => 'botnet.cl ASN ' . $asn,
-                'url'  => $pobrane['url'],
+                'znalezione' => $sparsowane['znalezione'],
+                'odrzucone'  => $sparsowane['odrzucone'],
+                'opis'       => 'botnet.cl ASN ' . $asn,
+                'url'        => $pobrane['url'],
             ]);
             if ($importId === null) {
                 return $this->koniecBlad($zapisany['bledy_z_rzedu'], 'nie otwarto przebiegu importu');
             }
+            if (! $sparsowane['ok']) {
+                throw new RuntimeException('botnet.cl: ' . $sparsowane['blad']);
+            }
+
+            $incydenty = $this->dopasowanie->incydenty($sparsowane['obserwacje'], $this->matcher->cidry());
             $dane = [];
             foreach ($incydenty as $inc) {
                 $dane[] = [
@@ -134,9 +137,10 @@ final class Serwis
         return [
             'status'    => 'ok',
             'msg'       => sprintf(
-                'botnet.cl AS%d: obserwacje=%d, trafienia=%d',
+                'botnet.cl AS%d: obserwacje=%d, odrzucone=%d, trafienia=%d',
                 $asn,
                 count($sparsowane['obserwacje']),
+                $sparsowane['odrzucone'],
                 count($incydenty),
             ),
             'trafienia' => count($incydenty),

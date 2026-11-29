@@ -1,6 +1,7 @@
 <?php
 
 use App\Libraries\Siec\AsMatcher;
+use App\Libraries\StanGodzinny;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use McsPluginy\botnet_cl\Dopasowanie;
@@ -71,6 +72,51 @@ final class BotnetClTest extends CIUnitTestCase
         $this->assertSame([], $wynik['obserwacje']);
     }
 
+    public function testPustaListaJestPoprawna(): void
+    {
+        $wynik = (new Parser())->parsuj('<h2>Recent observations</h2><ul></ul>');
+
+        $this->assertTrue($wynik['ok']);
+        $this->assertSame([], $wynik['obserwacje']);
+        $this->assertSame(0, $wynik['znalezione']);
+        $this->assertSame(0, $wynik['odrzucone']);
+    }
+
+    public function testWszystkieWierszeOdrzuconePowodujaBladImportu(): void
+    {
+        $this->utworzTabele();
+        $this->db->table('mcs_ustawienia')->insertBatch([
+            ['klucz' => 'as_wlaczone', 'wartosc' => '1'],
+            ['klucz' => 'as_cidry', 'wartosc' => '192.0.2.0/24'],
+        ]);
+        $html = <<<'HTML'
+            <h2>Recent observations</h2><ul>
+            <li><a href="/attack/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa">Brak pól</a></li>
+            <li><a href="/nowy-format/123">Zmieniony link</a></li>
+            </ul>
+            HTML;
+        $klient = new Klient(static fn (): array => ['ok' => true, 'http_code' => 200, 'body' => $html, 'error' => '']);
+        $stan = new StanGodzinny();
+        $stan->zapisz(Serwis::ZRODLO, 0, 3600, 1);
+
+        $wynik = (new Serwis($klient, stan: $stan, teraz: 3600))->uruchom();
+
+        $this->assertSame('blad', $wynik['status']);
+        $this->assertStringContainsString('2/2', $wynik['msg']);
+        $this->assertSame(0, $wynik['trafienia']);
+        $import = $this->db->table('mcs_importy')->get()->getRowArray();
+        $this->assertSame('blad', $import['status']);
+        $this->assertSame($wynik['msg'], $import['blad_text']);
+        $meta = json_decode($import['meta_json'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(2, $meta['znalezione']);
+        $this->assertSame(2, $meta['odrzucone']);
+        $this->assertSame(0, $this->db->table('mcs_incydenty')->countAllResults());
+        $this->assertSame(0, $this->db->table('mcs_obserwacje')->countAllResults());
+        $stanPo = $stan->odczyt(Serwis::ZRODLO);
+        $this->assertSame(2, $stanPo['bledy_z_rzedu']);
+        $this->assertSame(10800, $stanPo['nastepne_po']);
+    }
+
     public function testDopasowanieZostawiaTylkoNaszePrefiksy(): void
     {
         $obs = (new Parser())->parsuj(<<<'HTML'
@@ -99,7 +145,7 @@ final class BotnetClTest extends CIUnitTestCase
         $this->assertSame('amplification', $inc[0]['kategoria']);
     }
 
-    public function testPrzebiegZapisujeTrafienie(): void
+    public function testCzesciowyImportZapisujeTrafienieILicznikOdrzuconych(): void
     {
         $this->utworzTabele();
         $this->db->table('mcs_ustawienia')->insertBatch([
@@ -117,6 +163,7 @@ final class BotnetClTest extends CIUnitTestCase
             <span>Potassium: UDP datagram flood, variant 7</span>
             <span>46.151.187.35/32</span><span>UDP/53</span><span>1m</span>
             </a></li>
+            <li><a href="/attack/niepoprawny-identyfikator">Uszkodzony rekord</a></li>
             </ul>
             HTML;
 
@@ -124,7 +171,14 @@ final class BotnetClTest extends CIUnitTestCase
         $wynik  = (new Serwis($klient))->uruchom();
 
         $this->assertSame('ok', $wynik['status'], $wynik['msg']);
-        $this->assertGreaterThan(0, $wynik['trafienia']);
+        $this->assertSame(1, $wynik['trafienia']);
+        $this->assertStringContainsString('odrzucone=1', $wynik['msg']);
+        $import = $this->db->table('mcs_importy')->get()->getRowArray();
+        $this->assertSame('ok', $import['status']);
+        $meta = json_decode($import['meta_json'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(2, $meta['znalezione']);
+        $this->assertSame(1, $meta['odrzucone']);
+        $this->assertSame(1, $meta['obserwacje']);
         $wiersz = $this->db->table('mcs_incydenty')->where('podmiot', '46.151.187.35')->get()->getRowArray();
         $this->assertIsArray($wiersz);
         $this->assertSame('botnet_cl|cc85f439-7a2b-4882-86c8-fa6f0fab2e38', $wiersz['klucz_dedupu']);

@@ -13,7 +13,7 @@ use DOMXPath;
 final class Parser
 {
     /**
-     * @return array{ok: bool, blad: string, obserwacje: list<array{
+     * @return array{ok: bool, blad: string, znalezione: int, odrzucone: int, obserwacje: list<array{
      *   id: string,
      *   zaobserwowano_at: string,
      *   metoda: string,
@@ -28,7 +28,7 @@ final class Parser
     {
         $html = trim($html);
         if ($html === '' || ! str_contains($html, 'Recent observations')) {
-            return ['ok' => false, 'blad' => 'brak sekcji Recent observations', 'obserwacje' => []];
+            return ['ok' => false, 'blad' => 'brak sekcji Recent observations', 'znalezione' => 0, 'odrzucone' => 0, 'obserwacje' => []];
         }
 
         $doc = new DOMDocument();
@@ -37,33 +37,43 @@ final class Parser
         libxml_clear_errors();
         libxml_use_internal_errors($poprzedni);
         if ($wczytano === false) {
-            return ['ok' => false, 'blad' => 'nie udało się odczytać HTML', 'obserwacje' => []];
+            return ['ok' => false, 'blad' => 'nie udało się odczytać HTML', 'znalezione' => 0, 'odrzucone' => 0, 'obserwacje' => []];
         }
 
         $xpath = new DOMXPath($doc);
         $listy = $xpath->query('//h2[normalize-space()="Recent observations"]/following::ul[1]');
         $ul    = $listy !== false ? $listy->item(0) : null;
         if (! $ul instanceof DOMElement) {
-            return ['ok' => false, 'blad' => 'brak listy obserwacji', 'obserwacje' => []];
+            return ['ok' => false, 'blad' => 'brak listy obserwacji', 'znalezione' => 0, 'odrzucone' => 0, 'obserwacje' => []];
+        }
+
+        // Zachowaj wszystkie linki ataków. Element listy bez takiego linku też jest kandydatem.
+        $wiersze = $xpath->query('.//a[starts-with(@href, "/attack/")] | ./*[not(descendant-or-self::a[starts-with(@href, "/attack/")])]', $ul);
+        if ($wiersze === false) {
+            return ['ok' => false, 'blad' => 'brak listy obserwacji', 'znalezione' => 0, 'odrzucone' => 0, 'obserwacje' => []];
         }
 
         $obserwacje = [];
-        $linki      = $xpath->query('.//a[starts-with(@href, "/attack/")]', $ul);
-        if ($linki === false) {
-            return ['ok' => false, 'blad' => 'brak listy obserwacji', 'obserwacje' => []];
-        }
-
-        foreach ($linki as $a) {
-            if (! $a instanceof DOMElement) {
-                continue;
-            }
-            $wiersz = $this->wiersz($a);
+        foreach ($wiersze as $element) {
+            $wiersz = $element instanceof DOMElement && $element->tagName === 'a' ? $this->wiersz($element) : null;
             if ($wiersz !== null) {
                 $obserwacje[] = $wiersz;
             }
         }
 
-        return ['ok' => true, 'blad' => '', 'obserwacje' => $obserwacje];
+        $znalezione = $wiersze->length;
+        $odrzucone  = $znalezione - count($obserwacje);
+        $blad       = $znalezione > 0 && $odrzucone === $znalezione
+            ? sprintf('odrzucono wszystkie wiersze obserwacji (%d/%d)', $odrzucone, $znalezione)
+            : '';
+
+        return [
+            'ok'         => $blad === '',
+            'blad'       => $blad,
+            'znalezione' => $znalezione,
+            'odrzucone'  => $odrzucone,
+            'obserwacje' => $obserwacje,
+        ];
     }
 
     /**
