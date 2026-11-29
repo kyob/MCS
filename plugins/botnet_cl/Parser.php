@@ -41,9 +41,14 @@ final class Parser
         }
 
         $xpath = new DOMXPath($doc);
-        $listy = $xpath->query('//h2[normalize-space()="Recent observations"]/following::ul[1]');
-        $ul    = $listy !== false ? $listy->item(0) : null;
-        if (! $ul instanceof DOMElement) {
+        $naglowek = $xpath->query('//h2[normalize-space()="Recent observations"]')->item(0);
+        $ul = $naglowek === null ? null : $xpath->query('following::ul[1]', $naglowek)->item(0);
+        // Lista musi należeć do tej samej sekcji i poprzedzać kolejny nagłówek h2.
+        $sekcja = 'ancestor::*[self::section or self::article or self::nav or self::aside or self::main or self::body][1]';
+        if (! $ul instanceof DOMElement
+            || ! $naglowek->isSameNode($xpath->query('preceding::h2[1]', $ul)->item(0))
+            || ! $xpath->query($sekcja, $naglowek)->item(0)?->isSameNode($xpath->query($sekcja, $ul)->item(0))
+        ) {
             return ['ok' => false, 'blad' => 'brak listy obserwacji', 'znalezione' => 0, 'odrzucone' => 0, 'obserwacje' => []];
         }
 
@@ -128,7 +133,10 @@ final class Parser
 
                 continue;
             }
-            if (preg_match('#^(?:\d{1,3}\.){3}\d{1,3}/\d{1,2}$#', $tekst) === 1) {
+            if (preg_match('#^((?:\d{1,3}\.){3}\d{1,3})/(\d{1,2})$#', $tekst, $prefiks) === 1) {
+                if (filter_var($prefiks[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false || (int) $prefiks[2] > 32) {
+                    return null;
+                }
                 $cidr = $tekst;
 
                 continue;

@@ -72,6 +72,41 @@ final class BotnetClTest extends CIUnitTestCase
         $this->assertSame([], $wynik['obserwacje']);
     }
 
+    public function testListaMusiNalezecDoSekcjiObserwacji(): void
+    {
+        $parser = new Parser();
+        $naglowek = '<h2>Recent observations</h2>';
+        foreach ([
+            '<section>' . $naglowek . '</section><section><ul></ul></section>',
+            $naglowek . '<h2>Other data</h2><ul></ul>',
+        ] as $html) {
+            $wynik = $parser->parsuj($html);
+            $this->assertFalse($wynik['ok']);
+            $this->assertSame('brak listy obserwacji', $wynik['blad']);
+        }
+        $wynik = $parser->parsuj('<section><div>' . $naglowek . '</div><div><ul></ul></div></section>');
+        $this->assertTrue($wynik['ok'], $wynik['blad']);
+    }
+
+    public function testParserSprawdzaAdresIPv4IDlugoscPrefiksu(): void
+    {
+        $wiersz = '<li><a href="/attack/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa">'
+            . '<time datetime="2026-11-20T19:28:09Z"></time>'
+            . '<span>UDP flood</span><span>%s</span><span>UDP/53</span></a></li>';
+        $lista = '<h2>Recent observations</h2><ul>%s</ul>';
+        $bledne = sprintf($wiersz, '999.0.0.1/32') . sprintf($wiersz, '192.0.2.1/99');
+        $parser = new Parser();
+        $wynik = $parser->parsuj(sprintf($lista, $bledne));
+        $this->assertFalse($wynik['ok']);
+        $this->assertSame(2, $wynik['odrzucone']);
+
+        $wynik = $parser->parsuj(sprintf($lista, $bledne . sprintf($wiersz, '0.0.0.0/0')));
+        $this->assertTrue($wynik['ok'], $wynik['blad']);
+        $this->assertSame(3, $wynik['znalezione']);
+        $this->assertSame(2, $wynik['odrzucone']);
+        $this->assertSame(['0.0.0.0/0'], array_column($wynik['obserwacje'], 'cidr'));
+    }
+
     public function testPustaListaJestPoprawna(): void
     {
         $wynik = (new Parser())->parsuj('<h2>Recent observations</h2><ul></ul>');
