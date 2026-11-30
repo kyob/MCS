@@ -50,7 +50,8 @@ final class Klient
 
     public function czySkonfigurowany(): bool
     {
-        return $this->baseUrl !== '' && $this->username !== '' && $this->password !== '';
+        // Wystarczy adres NBI — GenieACS może działać bez Basic Auth (np. za zaporą nftables).
+        return $this->baseUrl !== '';
     }
 
     /**
@@ -65,12 +66,10 @@ final class Klient
         }
 
         $url  = $this->baseUrl . '/devices?projection=' . rawurlencode('_deviceId._OUI,_deviceId._SerialNumber,InternetGatewayDevice.DeviceInfo.ModelName,InternetGatewayDevice.DeviceInfo.Manufacturer,InternetGatewayDevice.SoftwareVersion.FirmwareVersion,InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1.ExternalIPAddress');
-        $auth = base64_encode($this->username . ':' . $this->password);
-
-        $headers = [
-            'Authorization' => 'Basic ' . $auth,
-            'Accept'        => 'application/json',
-        ];
+        $headers = ['Accept' => 'application/json'];
+        if ($this->username !== '' || $this->password !== '') {
+            $headers['Authorization'] = 'Basic ' . base64_encode($this->username . ':' . $this->password);
+        }
 
         $wszystkie = [];
         $skip     = 0;
