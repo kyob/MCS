@@ -89,7 +89,9 @@ class Klient
         if (! is_array($data)) {
             return ['ok' => false, 'announced' => null, 'ris_peers' => null, 'ris_total' => null, 'blad' => 'routing-status: nieprawidłowy JSON'];
         }
-        $vis = $data['visibility']['v4'] ?? null;
+        // Dla prefiksu IPv6 widoczność czytamy z visibility.v6 (v4 będzie 0/0).
+        $wersja = filter_var($prefix, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? 'v6' : 'v4';
+        $vis = $data['visibility'][$wersja] ?? null;
 
         return [
             'ok'        => true,

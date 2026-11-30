@@ -40,11 +40,12 @@ $fmtCzas  = static fn ($v): string => esc(\App\Libraries\CzasUi::wTekscie((strin
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0 align-middle">
                 <thead><tr>
-                    <th>Prefiks</th><th>RPKI</th><th>ROA origin</th><th>MaxLen</th><th>Ogłoszony</th><th>RIS (v4)</th><th>Problem</th><th>Sprawdzono</th>
+                    <th>Prefiks</th><th>RPKI</th><th>ROA origin</th><th>MaxLen</th><th>Ogłoszony</th><th>RIS</th><th>Problem</th><th>Sprawdzono</th>
                 </tr></thead>
                 <tbody>
                     <?php foreach ($prefiksy as $p): ?>
-                    <tr class="<?= ($p['problem'] ?? false) ? 'table-danger' : '' ?>">
+                    <?php $maProblem = filter_var($p['problem'] ?? false, FILTER_VALIDATE_BOOLEAN); ?>
+                    <tr class="<?= $maProblem ? 'table-danger' : '' ?>">
                         <td class="font-monospace"><?= esc((string) $p['prefix']) ?></td>
                         <td>
                             <?php $st = (string) ($p['rpki_status'] ?? ''); ?>
@@ -52,7 +53,7 @@ $fmtCzas  = static fn ($v): string => esc(\App\Libraries\CzasUi::wTekscie((strin
                         </td>
                         <td class="font-monospace"><?= esc((string) ($p['roa_origin'] ?? '—')) ?></td>
                         <td><?= esc((string) ($p['roa_maxlen'] ?? '—')) ?></td>
-                        <td><?= ($p['announced'] ?? null) === null ? '—' : ((bool) $p['announced'] ? 'tak' : 'NIE') ?></td>
+                        <td><?= ($p['announced'] ?? null) === null || $p['announced'] === '' ? '—' : (filter_var($p['announced'], FILTER_VALIDATE_BOOLEAN) ? 'tak' : 'NIE') ?></td>
                         <td class="font-monospace"><?= esc(($p['ris_peers'] ?? '—') . '/' . ($p['ris_total'] ?? '—')) ?></td>
                         <td class="small"><?= esc((string) ($p['problem_opis'] ?? '')) ?></td>
                         <td class="font-monospace small"><?= $fmtCzas($p['sprawdzone_at'] ?? '') ?></td>

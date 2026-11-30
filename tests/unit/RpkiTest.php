@@ -57,6 +57,23 @@ final class RpkiTest extends CIUnitTestCase
         $this->assertSame(324, $r['ris_total']);
     }
 
+    public function testKlientRoutingStatusIpv6CzytaV6(): void
+    {
+        $http = static fn () => ['ok' => true, 'http_code' => 200, 'body' => json_encode(['data' => [
+            'first_seen' => ['prefix' => '2a0f:1700::/29', 'origin' => '198050'],
+            'visibility' => [
+                'v4' => ['ris_peers_seeing' => 0, 'total_ris_peers' => 0],
+                'v6' => ['ris_peers_seeing' => 210, 'total_ris_peers' => 220],
+            ],
+        ]]), 'blad' => ''];
+        $k = new Klient('https://x/data', 5, $http);
+        $r = $k->routingStatus('2a0f:1700::/29');
+
+        $this->assertTrue($r['ok']);
+        $this->assertSame(210, $r['ris_peers']);
+        $this->assertSame(220, $r['ris_total']);
+    }
+
     public function testOcenInvalidJestKrytyczny(): void
     {
         $s = new Serwis();
