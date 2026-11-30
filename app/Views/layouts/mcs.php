@@ -90,6 +90,12 @@ $wtyczkiMenu = $wtyczkiMenu
                                href="<?= site_url('dashboard/threatfox') ?>">ThreatFox IOC</a>
                         </li>
                         <?php endif; ?>
+                        <?php if (! empty($wtyczkiMenu['genieacs_cve'])): ?>
+                        <li>
+                            <a class="dropdown-item<?= $nav === 'genieacs' ? ' active' : '' ?>"
+                               href="<?= site_url('dashboard/genieacs') ?>">GenieACS CVE</a>
+                        </li>
+                        <?php endif; ?>
                     </ul>
                 </li>
                 <li class="nav-item">

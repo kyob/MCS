@@ -504,6 +504,41 @@ class Dashboard extends BaseController
         return view('dashboard/spamhaus', $this->daneWidoku('spamhaus', ['blad' => $blad, 'd' => $d]));
     }
 
+    public function genieacs()
+    {
+        $blad = null;
+        $trafienia = [];
+        $topModele = [];
+        $stan = null;
+        try {
+            $db = db_connect();
+            $trafienia = $db->table('mcs_genieacs_cve_trafienia t')
+                ->select('t.external_ip, t.device_id, t.producent, t.model, t.firmware, t.cve, t.kev, t.epss_score')
+                ->where('t.aktywne', true)
+                ->orderBy('t.kev', 'DESC')
+                ->orderBy('t.epss_score', 'DESC')
+                ->limit(200)
+                ->get()->getResultArray();
+            $topModele = $db->table('mcs_genieacs_cve_trafienia')
+                ->select('producent, model, count(*) AS liczba, count(*) FILTER (WHERE kev) AS kev')
+                ->where('aktywne', true)
+                ->groupBy('producent, model')
+                ->orderBy('liczba', 'DESC')
+                ->limit(10)
+                ->get()->getResultArray();
+            $stan = $db->table('mcs_genieacs_cve_stan')->where('id', 1)->get()->getRowArray() ?: null;
+        } catch (\Throwable $e) {
+            $blad = 'Nie udało się odczytać danych GenieACS CVE (czy migracje są uruchomione?).';
+        }
+
+        return view('dashboard/genieacs', $this->daneWidoku('genieacs', [
+            'blad'       => $blad,
+            'trafienia'  => $trafienia,
+            'topModele'  => $topModele,
+            'stan'       => $stan,
+        ]));
+    }
+
     public function threatfox()
     {
         $blad = null;
@@ -895,6 +930,7 @@ class Dashboard extends BaseController
             'dnsbl'             => 'DNSBL AS — MCS',
             'spamhaus'          => 'Spamhaus DROP — MCS',
             'threatfox'         => 'ThreatFox IOC — MCS',
+            'genieacs'          => 'GenieACS CVE — MCS',
             default             => 'Przegląd — MCS',
         };
 
