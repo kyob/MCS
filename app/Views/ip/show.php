@@ -758,6 +758,20 @@ window.mcsZapytaj = function (btn, url) {
         return r;
     });
 };
+// Stan ładowania sekcji wyniku: spinner w boxie, gdy dane jeszcze nie przyszły.
+window.mcsLadowanieBox = function (boxId, on) {
+    var box = document.getElementById(boxId);
+    if (!box) return;
+    if (on) {
+        box.dataset.staryHtml = box.innerHTML;
+        box.hidden = false;
+        box.innerHTML = '<div class="d-flex align-items-center gap-2 text-body-secondary py-2" role="status">'
+            + '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Ładowanie…</div>';
+    } else if (box.dataset.staryHtml !== undefined) {
+        box.innerHTML = box.dataset.staryHtml;
+        delete box.dataset.staryHtml;
+    }
+};
 // #435: stan ładowania przycisku enrichment — spinner + tekst „Sprawdzam…” + aria-busy.
 window.mcsPrzyciskZajety = function (btn, zajety) {
     if (zajety) {
@@ -816,6 +830,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
         if (!url) return;
         btn.disabled = true;
         window.mcsPrzyciskZajety(btn, true);
+        window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", true);
         window.mcsZapytaj(btn, url)
             .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
             .then(function (x) {
@@ -828,7 +843,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
                 pokazIsm(x.j);
             })
             .catch(function () { pokazIsmBlad('Nie udało się połączyć z MCS.'); })
-            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); });
+            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", false); });
     }
     ['ismalicious-sprawdz', 'ismalicious-force'].forEach(function (id) {
         var b = document.getElementById(id);
@@ -890,6 +905,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
         if (!url) return;
         btn.disabled = true;
         window.mcsPrzyciskZajety(btn, true);
+        window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", true);
         window.mcsZapytaj(btn, url)
             .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
             .then(function (x) {
@@ -902,7 +918,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
                 pokazGn(x.j);
             })
             .catch(function () { pokazGnBlad('Nie udało się połączyć z MCS.'); })
-            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); });
+            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", false); });
     }
     ['greynoise-sprawdz', 'greynoise-force'].forEach(function (id) {
         var b = document.getElementById(id);
@@ -968,6 +984,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
         if (!url) return;
         btn.disabled = true;
         window.mcsPrzyciskZajety(btn, true);
+        window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", true);
         window.mcsZapytaj(btn, url)
             .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
             .then(function (x) {
@@ -980,7 +997,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
                 pokazSr(x.j);
             })
             .catch(function () { pokazSrBlad('Nie udało się połączyć z MCS.'); })
-            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); });
+            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", false); });
     }
     ['spamrats-sprawdz', 'spamrats-force'].forEach(function (id) {
         var b = document.getElementById(id);
@@ -1054,6 +1071,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
         if (!url) return;
         btn.disabled = true;
         window.mcsPrzyciskZajety(btn, true);
+        window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", true);
         window.mcsZapytaj(btn, url)
             .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
             .then(function (x) {
@@ -1066,7 +1084,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
                 pokazDnsbl(x.j);
             })
             .catch(function () { pokazDnsblBlad('Nie udało się połączyć z MCS.'); })
-            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); });
+            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", false); });
     }
     ['dnsbl-sprawdz', 'dnsbl-force'].forEach(function (id) {
         var b = document.getElementById(id);
@@ -1134,6 +1152,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
         if (!url) return;
         btn.disabled = true;
         window.mcsPrzyciskZajety(btn, true);
+        window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", true);
         window.mcsZapytaj(btn, url)
             .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
             .then(function (x) {
@@ -1146,7 +1165,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
                 pokazLms(x.j);
             })
             .catch(function () { pokazLmsBlad('Nie udało się połączyć z MCS.'); })
-            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); });
+            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", false); });
     }
     ['lms-sprawdz', 'lms-force'].forEach(function (id) {
         var b = document.getElementById(id);
@@ -1192,6 +1211,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
         if (!url) return;
         btn.disabled = true;
         window.mcsPrzyciskZajety(btn, true);
+        window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", true);
         window.mcsZapytaj(btn, url)
             .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
             .then(function (x) {
@@ -1204,7 +1224,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
                 pokazWynik(x.j);
             })
             .catch(function () { pokazBlad('Nie udało się połączyć z MCS.'); })
-            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); });
+            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", false); });
     }
     ['abuseipdb-sprawdz', 'abuseipdb-force'].forEach(function (id) {
         var b = document.getElementById(id);
