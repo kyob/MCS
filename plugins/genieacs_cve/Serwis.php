@@ -78,8 +78,8 @@ final class Serwis
                 return $this->blad($pobrane['blad'], $zapisany['bledy_z_rzedu']);
             }
 
-            $minEpss = (float) env('mcs.genieacs.minEpss', 0.5);
-            $kevOnly = (bool) env('mcs.genieacs.kevOnly', false);
+            $minEpss = (float) \App\Libraries\OpcjeMcs::tekst('mcs.genieacs.minEpss');
+            $kevOnly = \App\Libraries\OpcjeMcs::jestTak('mcs.genieacs.kevOnly');
 
             $kevEpss = $this->pobierzKevEpss($minEpss, $kevOnly);
             if ($kevEpss === []) {
