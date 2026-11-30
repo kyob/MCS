@@ -120,6 +120,12 @@ $wtyczkiMenu = $wtyczkiMenu
                                href="<?= site_url('dashboard/ripe-audit') ?>">RIPE audyt</a>
                         </li>
                         <?php endif; ?>
+                        <?php if (! empty($wtyczkiMenu['siec_skan'])): ?>
+                        <li>
+                            <a class="dropdown-item<?= $nav === 'siec_skan' ? ' active' : '' ?>"
+                               href="<?= site_url('dashboard/siec-skan') ?>">Skan usług sieci</a>
+                        </li>
+                        <?php endif; ?>
                     </ul>
                 </li>
                 <li class="nav-item">

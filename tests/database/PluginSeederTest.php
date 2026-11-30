@@ -46,11 +46,11 @@ final class PluginSeederTest extends CIUnitTestCase
         $wynik = (new PluginSeeder())->zapisz();
 
         $this->assertSame(
-            ['shadowserver', 'play', 'snds', 'mojecert', 'cert_n6', 'wanguard', 'cloudflare_botnet', 'lms_mapowanie', 'ismalicious', 'spamrats', 'ripestat', 'torvpn', 'rpki', 'ptr_check', 'ripe_audit', 'ioda', 'dnsbl', 'spoofer', 'speedtest', 'wazuh', 'spamhaus', 'threatfox', 'botnet_cl', 'blocklist_de', 'urlhaus', 'greynoise', 'kev_epss', 'genieacs_cve'],
+            ['shadowserver', 'play', 'snds', 'mojecert', 'cert_n6', 'wanguard', 'cloudflare_botnet', 'lms_mapowanie', 'ismalicious', 'spamrats', 'ripestat', 'torvpn', 'rpki', 'ptr_check', 'siec_skan', 'ripe_audit', 'ioda', 'dnsbl', 'spoofer', 'speedtest', 'wazuh', 'spamhaus', 'threatfox', 'botnet_cl', 'blocklist_de', 'urlhaus', 'greynoise', 'kev_epss', 'genieacs_cve'],
             $wynik['nowe'],
         );
         $this->assertSame([], $wynik['juz_byly']);
-        $this->seeNumRecords(28, 'mcs_pluginy', []);
+        $this->seeNumRecords(29, 'mcs_pluginy', []);
         $this->seeInDatabase('mcs_pluginy', [
             'zrodlo'            => 'shadowserver',
             'nazwa'             => 'Shadowserver',
@@ -118,11 +118,11 @@ final class PluginSeederTest extends CIUnitTestCase
 
         $this->assertSame([], $wynik['nowe']);
         $this->assertSame(
-            ['shadowserver', 'play', 'snds', 'mojecert', 'cert_n6', 'wanguard', 'cloudflare_botnet', 'lms_mapowanie', 'ismalicious', 'spamrats', 'ripestat', 'torvpn', 'rpki', 'ptr_check', 'ripe_audit', 'ioda', 'dnsbl', 'spoofer', 'speedtest', 'wazuh', 'spamhaus', 'threatfox', 'botnet_cl', 'blocklist_de', 'urlhaus', 'greynoise', 'kev_epss', 'genieacs_cve'],
+            ['shadowserver', 'play', 'snds', 'mojecert', 'cert_n6', 'wanguard', 'cloudflare_botnet', 'lms_mapowanie', 'ismalicious', 'spamrats', 'ripestat', 'torvpn', 'rpki', 'ptr_check', 'siec_skan', 'ripe_audit', 'ioda', 'dnsbl', 'spoofer', 'speedtest', 'wazuh', 'spamhaus', 'threatfox', 'botnet_cl', 'blocklist_de', 'urlhaus', 'greynoise', 'kev_epss', 'genieacs_cve'],
             $wynik['juz_byly'],
         );
         $this->assertContains('play', $wynik['opis_zaktualizowany']);
-        $this->seeNumRecords(28, 'mcs_pluginy', []);
+        $this->seeNumRecords(29, 'mcs_pluginy', []);
         $this->seeInDatabase('mcs_pluginy', [
             'zrodlo'            => 'play',
             'import_wstrzymany' => 0,

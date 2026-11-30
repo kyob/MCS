@@ -663,6 +663,35 @@ class Dashboard extends BaseController
         ]));
     }
 
+    public function siecSkan()
+    {
+        $blad = null;
+        $wyniki = [];
+        $stan = null;
+        $historia = [];
+        try {
+            $db = db_connect();
+            $wyniki = $db->table('mcs_siec_skan_wyniki')
+                ->where('otwarta', true)
+                ->orderBy('usluga')->orderBy('ip')
+                ->get()->getResultArray();
+            $stan = $db->table('mcs_siec_skan_stan')->where('id', 1)->get()->getRowArray() ?: null;
+            $historia = $db->table('mcs_siec_skan_historia')
+                ->orderBy('started_at', 'DESC')
+                ->limit(50)
+                ->get()->getResultArray();
+        } catch (\Throwable $e) {
+            $blad = 'Nie udało się odczytać danych skanu sieci (czy migracje są uruchomione?).';
+        }
+
+        return view('dashboard/siec_skan', $this->daneWidoku('siec_skan', [
+            'blad'      => $blad,
+            'wyniki'    => $wyniki,
+            'stan'      => $stan,
+            'historia'  => $historia,
+        ]));
+    }
+
     public function threatfox()
     {
         $blad = null;
@@ -1059,6 +1088,7 @@ class Dashboard extends BaseController
             'rpki'              => 'RPKI/ROA — MCS',
             'ptr_check'         => 'PTR/reverse DNS — MCS',
             'ripe_audit'        => 'RIPE audyt — MCS',
+            'siec_skan'         => 'Skan usług sieci — MCS',
             default             => 'Przegląd — MCS',
         };
 

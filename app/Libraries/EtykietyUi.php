@@ -31,6 +31,7 @@ class EtykietyUi
         'rpki'               => 'RPKI/ROA',
         'ptr_check'          => 'PTR/reverse DNS',
         'ripe_audit'         => 'RIPE audyt',
+        'siec_skan'          => 'Skan usług sieci',
         'torvpn'             => 'Tor/VPN listy',
     ];
 

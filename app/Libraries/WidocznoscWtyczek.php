@@ -25,6 +25,7 @@ final class WidocznoscWtyczek
             'rpki' => true, // RPKI: RIPEstat bez klucza
             'ptr_check' => true, // PTR: czyste DNS, bez klucza
             'ripe_audit' => true, // RIPE DB + RIPEstat, bez klucza
+            'siec_skan' => true, // własne gniazda, bez klucza
         ];
     }
 

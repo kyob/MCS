@@ -61,6 +61,15 @@ final class OpcjeMcs
             'blad_wzorzec' => 'ASN jako liczba (np. 198050) lub „AS198050”; puste = własny AS',
             'opis'     => 'Wtyczka ripe_audit audytuje obiekty RIPE tego AS (inetnum/route/ROA/abuse-c). Puste = mcs.as.asn.',
         ];
+        $d['mcs.siecSkan.cidry'] = [
+            'grupa' => 'Sieć / AS', 'etykieta' => 'Skan narażonych usług — zakresy CIDR (oddzielone przecinkiem)', 'typ' => 'text?', 'domyslna' => '',
+            'wzorzec'  => '/^[0-9a-fA-F:.,\/\s]+$/',
+            'blad_wzorzec' => 'lista CIDR IPv4 oddzielonych przecinkami (np. 91.231.70.0/24), maska /21–/32, tylko własny AS',
+            'opis'     => 'Puste = skan wyłączony. Skanowane porty: 53 (open resolver), 25 (open relay), 123/udp (monlist), 161/udp (SNMP public), 6379, 11211.',
+        ];
+        $d['mcs.siecSkan.coGodzin'] = [
+            'grupa' => 'Sieć / AS', 'etykieta' => 'Skan narażonych usług — co N godzin', 'typ' => 'int', 'domyslna' => '12', 'min' => 1, 'max' => 168,
+        ];
         $d['mcs.revDns.cacheTtl'] = [
             'grupa' => 'Sieć / AS', 'etykieta' => 'Reverse DNS — cache TTL (s)', 'typ' => 'int', 'domyslna' => '3600', 'min' => 60, 'max' => 7 * self::DOBA,
         ];

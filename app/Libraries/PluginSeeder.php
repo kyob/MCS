@@ -61,6 +61,11 @@ class PluginSeeder
             'opis'   => 'Walidacja PTR dla własnych IP klientów: reverse + forward PTR→IP, raz na 6 h. brak PTR / mismatch → incydenty + /dashboard/ptr. Bez klucza (czyste DNS).',
         ],
         [
+            'zrodlo' => 'siec_skan',
+            'nazwa'  => 'Skan narażonych usług',
+            'opis'   => 'Skan własnych CIDR (mcs.siecSkan.cidry, tylko nasz AS): open resolver 53, open relay 25, monlist 123/udp, SNMP public 161/udp, Redis 6379, Memcached 11211. Co N godzin, bez klucza. Wykrycia → incydenty + /dashboard/siec-skan.',
+        ],
+        [
             'zrodlo' => 'ripe_audit',
             'nazwa'  => 'RIPE audyt',
             'opis'   => 'Audyt obiektów RIPE DB dla ASN z opcji mcs.ripeAudit.asn (puste = własny AS): abuse-c, descr, ROA per route. Raz na 12 h, bez klucza. Problemy → incydenty + /dashboard/ripe-audit.',
