@@ -136,22 +136,31 @@ final class Serwis
                         '(device_id, cve)',
                         ['external_ip = EXCLUDED.external_ip', 'model = EXCLUDED.model', 'firmware = EXCLUDED.firmware', 'kev = EXCLUDED.kev', 'epss_score = EXCLUDED.epss_score', 'aktywne = EXCLUDED.aktywne', 'ostatnie_at = EXCLUDED.ostatnie_at'],
                     );
+                }
 
-                    // Incydent tylko gdy IP klienta należy do naszego AS.
-                    if ($cpe['external_ip'] !== null && $this->matcher->czyNaszeIp($cpe['external_ip'])) {
-                        $incydenty[] = [
-                            'zrodlo'           => self::ZRODLO,
-                            'klucz_dedupu'     => self::ZRODLO . '|' . $cpe['device_id'] . '|' . $c['cve'],
-                            'podmiot_typ'      => 'ip',
-                            'podmiot'          => $cpe['external_ip'],
-                            'zaobserwowano_at' => $teraz,
-                            'waga'             => $c['kev'] ? 'critical' : 'high',
-                            'wersja_wagi'      => 'v1',
-                            'kategoria'        => 'cpe_cve',
-                            'tytul'            => sprintf('Podatne CPE: %s %s (%s) — %s%s', $cpe['producent'], $cpe['model'], $cpe['firmware'], $c['cve'], $c['kev'] ? ' [KEV]' : ''),
-                            'payload'          => ['device_id' => $cpe['device_id'], 'cve' => $c['cve'], 'kev' => $c['kev'], 'epss' => $c['epss_score'], 'model' => $cpe['model']],
-                        ];
-                    }
+                // Jeden incydent per urządzenie (nie per CVE) — agregacja, żeby nie zalewać dashboardu.
+                if ($cve !== [] && $cpe['external_ip'] !== null && $this->matcher->czyNaszeIp($cpe['external_ip'])) {
+                    $kevCount = count(array_filter($cve, static fn ($c) => $c['kev']));
+                    usort($cve, static fn ($a, $b) => ($b['epss_score'] ?? 0) <=> ($a['epss_score'] ?? 0));
+                    $incydenty[] = [
+                        'zrodlo'           => self::ZRODLO,
+                        'klucz_dedupu'     => self::ZRODLO . '|' . $cpe['device_id'],
+                        'podmiot_typ'      => 'ip',
+                        'podmiot'          => $cpe['external_ip'],
+                        'zaobserwowano_at' => $teraz,
+                        'waga'             => $kevCount > 0 ? 'critical' : 'high',
+                        'wersja_wagi'      => 'v1',
+                        'kategoria'        => 'cpe_cve',
+                        'tytul'            => sprintf('Podatne CPE: %s %s — %d CVE (%d KEV)', $cpe['producent'], $cpe['model'], count($cve), $kevCount),
+                        'payload'          => [
+                            'device_id' => $cpe['device_id'],
+                            'model'     => $cpe['model'],
+                            'firmware'  => $cpe['firmware'],
+                            'cve_count' => count($cve),
+                            'kev_count' => $kevCount,
+                            'top_cve'   => array_slice(array_map(static fn ($c) => $c['cve'] . ($c['kev'] ? ' [KEV]' : ''), $cve), 0, 10),
+                        ],
+                    ];
                 }
             }
 
