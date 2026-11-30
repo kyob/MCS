@@ -66,7 +66,7 @@ final class UrlhausSerwisTest extends CIUnitTestCase
 
         $this->assertSame('ok', $wynik['status'], $wynik['msg']);
         $this->assertSame(1, $wynik['trafienia']);
-        $this->assertStringContainsString('pominięte domeny 1', $wynik['msg']);
+        $this->assertStringContainsString('wiersze=1, trafienia=1, pominiete=1', $wynik['msg']);
         $this->assertStringNotContainsString(self::KLUCZ, $wynik['msg']);
         $wiersz = $this->db->table('mcs_incydenty')->get()->getRowArray();
         $this->assertIsArray($wiersz);
