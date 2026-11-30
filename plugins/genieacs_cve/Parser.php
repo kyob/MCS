@@ -28,7 +28,8 @@ final class Parser
         $info = is_array($igd['DeviceInfo'] ?? null) ? $igd['DeviceInfo'] : [];
         // Producent/model: najpierw _deviceId (zawsze płaskie), fallback DeviceInfo.*._value.
         $producent = $this->val($deviceId['_Manufacturer'] ?? null) ?: $this->val($info['Manufacturer'] ?? null);
-        $model     = $this->val($deviceId['_ProductClass'] ?? null) ?: $this->val($info['ModelName'] ?? null);
+        // Model: najpierw DeviceInfo.ModelName (prawdziwy model), fallback _ProductClass (często tylko „Router”).
+        $model     = $this->val($info['ModelName'] ?? null) ?: $this->val($deviceId['_ProductClass'] ?? null);
 
         $sw       = is_array($igd['SoftwareVersion'] ?? null) ? $igd['SoftwareVersion'] : [];
         $firmware = $this->val($sw['FirmwareVersion'] ?? null);
