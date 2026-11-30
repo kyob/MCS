@@ -29,6 +29,8 @@ final class Serwis
 
     private IncydentZapis $zapis;
 
+    private ?\App\Libraries\Enrichment\LmsMapowanieDbClient $lmsDb;
+
     private BaseConnection $db;
 
     private int $teraz;
@@ -41,12 +43,14 @@ final class Serwis
         ?IncydentZapis $zapis = null,
         ?BaseConnection $db = null,
         ?int $teraz = null,
+        ?\App\Libraries\Enrichment\LmsMapowanieDbClient $lmsDb = null,
     ) {
         $this->klient  = $klient ?? Klient::fromOpcje();
         $this->parser  = $parser ?? new Parser();
         $this->stan    = $stan ?? new StanGodzinny();
         $this->matcher = $matcher ?? new AsMatcher();
         $this->zapis   = $zapis ?? new IncydentZapis();
+        $this->lmsDb   = $lmsDb;
         $this->db      = $db ?? \Config\Database::connect();
         $this->teraz   = $teraz ?? time();
     }
@@ -97,6 +101,11 @@ final class Serwis
                     continue;
                 }
                 $liczbaUrzadzen++;
+                // CPE bez external_ip: rozwiąż klienta przez WAN MAC w LMS (macs JOIN nodes).
+                $resolvedIp = null;
+                if ($cpe['external_ip'] === null && ! empty($cpe['wan_mac'])) {
+                    $resolvedIp = $this->lmsLookupIpByMac($cpe['wan_mac']);
+                }
                 \App\Libraries\ZapisBatch::upsert(
                     $this->db,
                     'mcs_genieacs_cve_urzadzenia',
@@ -107,12 +116,17 @@ final class Serwis
                         'model'           => $cpe['model'],
                         'firmware'        => $cpe['firmware'],
                         'external_ip'     => $cpe['external_ip'],
+                        'wan_mac'         => $cpe['wan_mac'] ?? null,
+                        'resolved_ip'     => $resolvedIp,
                         'serial'          => $cpe['serial'],
                         'ostatni_seen_at' => $teraz,
                     ]],
                     '(device_id)',
-                    ['oui = EXCLUDED.oui', 'producent = EXCLUDED.producent', 'model = EXCLUDED.model', 'firmware = EXCLUDED.firmware', 'external_ip = EXCLUDED.external_ip', 'serial = EXCLUDED.serial', 'ostatni_seen_at = EXCLUDED.ostatni_seen_at'],
+                    ['oui = EXCLUDED.oui', 'producent = EXCLUDED.producent', 'model = EXCLUDED.model', 'firmware = EXCLUDED.firmware', 'external_ip = EXCLUDED.external_ip', 'wan_mac = EXCLUDED.wan_mac', 'resolved_ip = EXCLUDED.resolved_ip', 'serial = EXCLUDED.serial', 'ostatni_seen_at = EXCLUDED.ostatni_seen_at'],
                 );
+                if ($cpe['external_ip'] === null && $resolvedIp !== null) {
+                    $cpe['external_ip'] = $resolvedIp;
+                }
 
                 $cve = $this->parser->dopasujCve($cpe, $kevEpss, $minEpss, $kevOnly);
                 foreach ($cve as $c) {
@@ -202,6 +216,20 @@ final class Serwis
         }
 
         return $q->get()->getResultArray() ?: [];
+    }
+
+    private function lmsLookupIpByMac(string $mac): ?string
+    {
+        try {
+            return ($this->lmsDb ?? $this->lmsDbFresh())->lookupIpByMac($mac);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function lmsDbFresh(): \App\Libraries\Enrichment\LmsMapowanieDbClient
+    {
+        return \App\Libraries\Enrichment\LmsMapowanieDbClient::fromEnv();
     }
 
     /**

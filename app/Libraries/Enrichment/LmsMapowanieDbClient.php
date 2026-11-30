@@ -120,6 +120,33 @@ class LmsMapowanieDbClient
         return $this->fetchAll($sql, []);
     }
 
+
+    /**
+     * Reverse lookup MAC → IP klienta (tabela macs JOIN nodes). MAC w formacie LMS (lowercase, dwukropki).
+     */
+    public function lookupIpByMac(string $mac): ?string
+    {
+        $mac = mb_strtolower(trim($mac));
+        if (! preg_match('/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/', $mac)) {
+            return null;
+        }
+
+        $sql = <<<'SQL'
+SELECT host('0.0.0.0'::inet + CASE WHEN n.ipaddr <> 0 THEN n.ipaddr ELSE n.ipaddr_pub END) AS ip
+FROM macs m
+JOIN nodes n ON n.id = m.nodeid
+WHERE m.mac = ?
+  AND (n.ipaddr <> 0 OR (n.ipaddr_pub IS NOT NULL AND n.ipaddr_pub <> 0))
+ORDER BY n.access DESC, n.id ASC
+LIMIT 1
+SQL;
+
+        $rows = $this->fetchAll($sql, [$mac]);
+        $ip   = $rows[0]['ip'] ?? null;
+
+        return is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) ? $ip : null;
+    }
+
     public function ping(): bool
     {
         try {

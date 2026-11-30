@@ -36,6 +36,7 @@ final class Parser
         $firmware = $this->val($info['SoftwareVersion'] ?? null) ?: $this->val($sw['FirmwareVersion'] ?? null);
 
         $externalIp = $this->pierwszyExternalIp($igd['WANDevice'] ?? null);
+        $wanMac     = $this->pierwszyMac($igd['WANDevice'] ?? null);
 
         return [
             'device_id'   => $id,
@@ -44,6 +45,7 @@ final class Parser
             'model'       => mb_substr($model, 0, 128),
             'firmware'    => mb_substr($firmware, 0, 128),
             'external_ip' => $externalIp,
+            'wan_mac'     => $wanMac,
             'serial'      => mb_substr($serial, 0, 64),
         ];
     }
@@ -58,6 +60,32 @@ final class Parser
         }
 
         return is_scalar($v) ? trim((string) $v) : '';
+    }
+
+    /**
+     * Pierwszy MACAddress (WAN MAC routera) znaleziony rekurencyjnie w WANDevice.
+     */
+    private function pierwszyMac(mixed $node): ?string
+    {
+        if (! is_array($node)) {
+            return null;
+        }
+        if (array_key_exists('MACAddress', $node)) {
+            $mac = $this->val($node['MACAddress']);
+            if (preg_match('/^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$/', $mac)) {
+                return mb_strtolower($mac);
+            }
+        }
+        foreach ($node as $v) {
+            if (is_array($v)) {
+                $mac = $this->pierwszyMac($v);
+                if ($mac !== null) {
+                    return $mac;
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
