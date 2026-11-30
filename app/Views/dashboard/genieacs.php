@@ -70,7 +70,9 @@ $fmtLiczba = static fn (int $n): string => number_format($n, 0, ',', "\u{00A0}")
                                 <?php if (! empty($t['external_ip'])): ?>
                                     <a class="font-monospace" href="<?= site_url('ip/' . rawurlencode((string) $t['external_ip'])) ?>"><?= esc((string) $t['external_ip']) ?></a>
                                 <?php else: ?>
-                                    <span class="font-monospace small text-body-secondary" title="Brak IP w GenieACS — znajdź klienta po device_id/serialu w LMS"><?= esc((string) ($t['device_id'] ?? '—')) ?></span>
+                                    <a class="font-monospace small" target="_blank" rel="noopener noreferrer"
+                                       href="http://genieacs.alfa-system.net:3000/#!/devices?query=<?= rawurlencode('{"_id":"' . (string) ($t['device_id'] ?? '') . '"}') ?>"
+                                       title="Otwórz urządzenie w GenieACS UI (brak IP — znajdź klienta po serialu w LMS)"><?= esc((string) ($t['device_id'] ?? '—')) ?></a>
                                 <?php endif; ?>
                             </td>
                             <td><?= esc(trim(($t['producent'] ?? '') . ' ' . ($t['model'] ?? '')) ?: '—') ?></td>
