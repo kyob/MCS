@@ -209,6 +209,7 @@
                                             <span class="badge text-bg-warning">brak klucza</span>
                                         <?php endif; ?>
                                     <?php endif; ?>
+                                    <?php if (($wiersz['ma_plugin'] ?? true)): // tylko źródła z pluginem w plugins/ można pobrać ręcznie ?>
                                     <form method="post" action="<?= site_url('admin/pluginy/pobierz') ?>" class="mb-0"
                                           onsubmit="return confirm('Pobrać teraz: <?= esc($nazwa, 'js') ?>?');">
                                         <?= csrf_field() ?>
@@ -218,6 +219,7 @@
                                             <i class="bi bi-download me-1" aria-hidden="true"></i>Pobierz teraz
                                         </button>
                                     </form>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                         </tr>

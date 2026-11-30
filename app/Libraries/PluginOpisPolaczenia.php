@@ -208,6 +208,7 @@ final class PluginOpisPolaczenia
 
         foreach ($wiersze as &$wiersz) {
             $zrodlo = (string) ($wiersz['zrodlo'] ?? '');
+            $wiersz['ma_plugin'] = isset($mapa[$zrodlo]);
             $wiersz['opis_polaczenia'] = $mapa[$zrodlo] ?? self::brak();
         }
         unset($wiersz);
