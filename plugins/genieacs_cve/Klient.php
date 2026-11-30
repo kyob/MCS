@@ -40,11 +40,11 @@ final class Klient
     public static function fromOpcje(?callable $http = null): self
     {
         return new self(
-            (string) env('mcs.genieacs.baseUrl', ''),
-            (string) env('mcs.genieacs.username', ''),
-            (string) env('mcs.genieacs.password', ''),
+            \App\Libraries\OpcjeMcs::tekst('mcs.genieacs.baseUrl'),
+            \App\Libraries\OpcjeMcs::tekst('mcs.genieacs.username'),
+            \App\Libraries\OpcjeMcs::tekst('mcs.genieacs.password'),
             $http,
-            \App\Libraries\OpcjeMcs::int('mcs.genieacs.httpTimeout', 60),
+            \App\Libraries\OpcjeMcs::int('mcs.genieacs.httpTimeout'),
         );
     }
 

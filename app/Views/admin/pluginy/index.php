@@ -183,6 +183,13 @@
                                             <i class="bi bi-key me-1" aria-hidden="true"></i>Klucz
                                         </button>
                                     <?php endif; ?>
+                                    <?php if ($zrodlo === 'genieacs_cve'): ?>
+                                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                                data-bs-toggle="modal" data-bs-target="#modalGenieacsPolaczenie"
+                                                title="Adres NBI, użytkownik i hasło GenieACS">
+                                            <i class="bi bi-plug me-1" aria-hidden="true"></i>Połączenie
+                                        </button>
+                                    <?php endif; ?>
                                     <?php
                                     $stanKlucza = is_array(($kluczeZrodel[$zrodlo] ?? null)) ? $kluczeZrodel[$zrodlo] : null;
                                     $modalKlucza = match ($zrodlo) {
@@ -385,5 +392,70 @@ $etykietaZrodlaKlucza = static function (string $zrodlo): string {
         </div>
     </div>
 </section>
+
+<?php
+$genieacs = is_array($genieacs ?? null) ? $genieacs : [];
+$genieacsBaseUrl = is_array($genieacs['baseUrl'] ?? null) ? $genieacs['baseUrl'] : ['wartosc' => '', 'zrodlo' => 'env'];
+$genieacsUsername = is_array($genieacs['username'] ?? null) ? $genieacs['username'] : ['wartosc' => '', 'zrodlo' => 'env'];
+$genieacsPassword = is_array($genieacs['password'] ?? null) ? $genieacs['password'] : ['ustawiony' => false, 'zrodlo' => 'env', 'skrot' => ''];
+?>
+<div class="modal fade" id="modalGenieacsPolaczenie" tabindex="-1" aria-labelledby="modalGenieacsPolaczenieLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" action="<?= site_url('admin/pluginy/genieacs-polaczenie') ?>" class="modal-content">
+            <?= csrf_field() ?>
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="modalGenieacsPolaczenieLabel">Połączenie GenieACS (NBI)</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-body-secondary">
+                    Dane z panelu mają pierwszeństwo przed <code>.env</code>. Puste pole wraca do wartości z <code>.env</code>.
+                </p>
+                <div class="mb-3">
+                    <label class="form-label" for="mcs_genieacs_baseUrl">Adres NBI (baseUrl)</label>
+                    <input type="text" class="form-control font-monospace" id="mcs_genieacs_baseUrl"
+                           name="mcs_genieacs_baseUrl" autocomplete="off"
+                           placeholder="https://genieacs.example.net:7557"
+                           value="<?= esc($genieacsBaseUrl['wartosc'], 'attr') ?>">
+                    <div class="form-text">Port NBI API (zazwyczaj 7557), nie port UI (7547). Źródło: <?= esc($genieacsBaseUrl['zrodlo']) ?>.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="mcs_genieacs_username">Użytkownik NBI</label>
+                    <input type="text" class="form-control font-monospace" id="mcs_genieacs_username"
+                           name="mcs_genieacs_username" autocomplete="off"
+                           value="<?= esc($genieacsUsername['wartosc'], 'attr') ?>">
+                    <div class="form-text">Konto z uprawnieniem odczytu urządzeń. Źródło: <?= esc($genieacsUsername['zrodlo']) ?>.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="mcs_genieacs_password">Hasło NBI</label>
+                    <div class="input-group">
+                        <input type="password" class="form-control font-monospace" id="mcs_genieacs_password"
+                               name="mcs_genieacs_password" autocomplete="off" placeholder="wklej hasło">
+                        <button type="button" class="btn btn-outline-secondary" data-sekret-toggle="mcs_genieacs_password"
+                                title="Pokaż / ukryj" aria-label="Pokaż lub ukryj hasło">
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="form-text">
+                        Status:
+                        <?php if ($genieacsPassword['ustawiony']): ?>
+                            <span class="badge text-bg-success"><?= esc($genieacsPassword['zrodlo']) ?></span>
+                            <?php if ($genieacsPassword['skrot'] !== ''): ?><code class="ms-1"><?= esc($genieacsPassword['skrot']) ?></code><?php endif; ?>
+                        <?php else: ?>
+                            <span class="badge text-bg-secondary">nie ustawione</span>
+                        <?php endif; ?>
+                        — puste pole usuwa hasło z panelu.
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Zapisz połączenie
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <?= $this->endSection() ?>

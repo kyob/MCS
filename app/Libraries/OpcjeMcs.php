@@ -314,6 +314,24 @@ final class OpcjeMcs
         $d['mcs.kevEpss.httpTimeout'] = $http('CISA KEV + EPSS', 60, null)['timeout'];
 
         $d['mcs.genieacs.httpTimeout'] = $http('GenieACS', 60, null)['timeout'];
+        $d['mcs.genieacs.baseUrl'] = [
+            'grupa' => 'GenieACS', 'etykieta' => 'Adres NBI (baseUrl)', 'typ' => 'text', 'domyslna' => '',
+            'wzorzec'  => '/^https?:\/\/[a-zA-Z0-9.\-]+(:\d+)?\/?$/',
+            'opis'     => 'np. https://genieacs.example.net:7557 — port NBI (API), nie UI 7547. Edycja: Wtyczki → GenieACS CVE → Połączenie. Puste w DB = wartość z .env.',
+        ];
+        $d['mcs.genieacs.username'] = [
+            'grupa' => 'GenieACS', 'etykieta' => 'Użytkownik NBI', 'typ' => 'text', 'domyslna' => '',
+            'wzorzec'  => '/^\S{1,128}$/',
+            'opis'     => 'Konto z uprawnieniem odczytu urządzeń (NBI). Edycja: Wtyczki → GenieACS CVE → Połączenie.',
+        ];
+        $d['mcs.genieacs.password'] = [
+            'grupa'    => 'GenieACS',
+            'etykieta' => 'Hasło NBI',
+            'typ'      => 'secret',
+            'domyslna' => '',
+            'wzorzec'  => '/^\S{1,256}$/',
+            'opis'     => 'Edycja: Wtyczki → GenieACS CVE → Połączenie. Puste w DB = wartość z .env.',
+        ];
         $d['mcs.genieacs.minEpss'] = [
             'grupa' => 'GenieACS', 'etykieta' => 'Próg EPSS dla incydentu CPE (0..1)', 'typ' => 'float', 'domyslna' => '0.5', 'min' => 0, 'max' => 1,
             'opis'  => 'CVE z EPSS poniżej progu (i spoza KEV) nie tworzą trafień.',

@@ -74,6 +74,11 @@ class Pluginy extends BaseController
                 'urlhaus'   => $this->stanKlucza('mcs.urlhaus.authKey'),
                 'threatfox' => $this->stanKlucza('mcs.threatfox.authKey'),
             ],
+            'genieacs' => [
+                'baseUrl'  => OpcjeMcs::odczyt('mcs.genieacs.baseUrl'),
+                'username' => OpcjeMcs::odczyt('mcs.genieacs.username'),
+                'password' => $this->stanKlucza('mcs.genieacs.password'),
+            ],
         ]);
     }
 
@@ -170,6 +175,37 @@ class Pluginy extends BaseController
         return redirect()->to('/admin/pluginy')->with(
             'komunikat',
             'Zapisano klucz SNDS. Uruchom „Pobierz teraz”, żeby sprawdzić import.',
+        );
+    }
+
+    /**
+     * Dane połączenia GenieACS NBI z panelu (baseUrl, username, password).
+     * Puste pola usuwają override — wraca wartość z .env.
+     */
+    public function zapiszGenieacs()
+    {
+        $wartosci = [
+            'mcs.genieacs.baseUrl'  => trim((string) $this->request->getPost('mcs_genieacs_baseUrl')),
+            'mcs.genieacs.username' => trim((string) $this->request->getPost('mcs_genieacs_username')),
+            'mcs.genieacs.password' => trim((string) $this->request->getPost('mcs_genieacs_password')),
+        ];
+        $wynik = OpcjeMcs::zapisz(model(UstawieniaModel::class), $wartosci);
+
+        if (! $wynik['ok']) {
+            $blad = $wynik['bledy']['_'] ?? 'Nie udało się zapisać danych GenieACS.';
+            foreach ($wynik['bledy'] as $k => $b) {
+                if ($k !== '_' && $b !== '') {
+                    $blad = $b . ' (' . $k . ')';
+                    break;
+                }
+            }
+
+            return redirect()->to('/admin/pluginy')->with('blad', $blad);
+        }
+
+        return redirect()->to('/admin/pluginy')->with(
+            'komunikat',
+            'Zapisano dane połączenia GenieACS. Puste pole wraca do wartości z .env. Uruchom „Pobierz teraz”.',
         );
     }
 

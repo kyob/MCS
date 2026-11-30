@@ -77,13 +77,16 @@ class Plugin implements SourcePluginInterface
      */
     public function opisPolaczenia(): array
     {
-        $baseUrl = (string) env('mcs.genieacs.baseUrl', '');
+        $baseUrl  = \App\Libraries\OpcjeMcs::odczyt('mcs.genieacs.baseUrl');
+        $username = \App\Libraries\OpcjeMcs::odczyt('mcs.genieacs.username');
+        $password = \App\Libraries\OpcjeMcs::odczyt('mcs.genieacs.password');
+        $minEpss  = \App\Libraries\OpcjeMcs::tekst('mcs.genieacs.minEpss');
         $pozycje = [
-            PluginOpisPolaczenia::pozycja('GenieACS NBI', $baseUrl !== '' ? $baseUrl . '/devices' : '', true, $baseUrl !== ''),
-            PluginOpisPolaczenia::pozycja('Użytkownik', (string) env('mcs.genieacs.username', ''), true, (string) env('mcs.genieacs.username', '') !== ''),
-            PluginOpisPolaczenia::pozycja('Hasło', '', false, (string) env('mcs.genieacs.password', '') !== ''),
+            PluginOpisPolaczenia::pozycja('GenieACS NBI', $baseUrl['wartosc'] !== '' ? $baseUrl['wartosc'] . '/devices' : '', true, $baseUrl['wartosc'] !== ''),
+            PluginOpisPolaczenia::pozycja('Użytkownik', $username['wartosc'], true, $username['wartosc'] !== ''),
+            PluginOpisPolaczenia::pozycja('Hasło', $password['wartosc'] !== '' ? \App\Libraries\OpcjeMcs::skrotSekretu($password['wartosc']) : '', false, $password['wartosc'] !== ''),
             PluginOpisPolaczenia::pozycja('Harmonogram', 'raz na 6 h', false, true),
-            PluginOpisPolaczenia::pozycja('Próg EPSS', (string) env('mcs.genieacs.minEpss', '0.5'), false, true),
+            PluginOpisPolaczenia::pozycja('Próg EPSS', $minEpss, false, true),
         ];
 
         return PluginOpisPolaczenia::zloz(

@@ -52,6 +52,7 @@ $routes->group('admin', ['filter' => 'mcsRola:admin,superadmin'], static functio
     $routes->post('pluginy/pobierz', 'Admin\Pluginy::pobierz');
     $routes->post('pluginy/snds-klucz', 'Admin\Pluginy::zapiszKluczSnds');
     $routes->post('pluginy/klucz', 'Admin\Pluginy::zapiszKluczZrodla');
+    $routes->post('pluginy/genieacs-polaczenie', 'Admin\Pluginy::zapiszGenieacs');
     $routes->get('ustawienia', 'Admin\Ustawienia::index');
     $routes->post('ustawienia', 'Admin\Ustawienia::zapisz');
     $routes->post('ustawienia/przywroc-domyslne', 'Admin\Ustawienia::przywrocDomyslne');
