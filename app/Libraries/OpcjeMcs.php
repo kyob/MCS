@@ -373,6 +373,8 @@ final class OpcjeMcs
             'opis'     => 'RIPEstat data API. Puste w DB = wartość z .env (domyślnie stat.ripe.net/data).',
         ];
         $d['mcs.rpki.httpTimeout'] = $http('RPKI/ROA', 30, null)['timeout'];
+        $d['mcs.torvpn.cacheTtl']    = $ttl('Tor/VPN enrichment', self::DOBA);
+        $d['mcs.torvpn.httpTimeout'] = $http('Tor/VPN listy', 30, null)['timeout'];
         $d['mcs.ioda.minScore'] = [
             'grupa' => 'IODA', 'etykieta' => 'Minimalny score alertu dla incydentu', 'typ' => 'text', 'domyslna' => '0',
             'wzorzec'  => '/^\d+(\.\d+)?$/',

@@ -29,6 +29,7 @@ class EtykietyUi
         'botnet_cl'          => 'botnet.cl',
         'ioda'               => 'IODA outage',
         'rpki'               => 'RPKI/ROA',
+        'torvpn'             => 'Tor/VPN listy',
     ];
 
     /** @var array<string, string> */

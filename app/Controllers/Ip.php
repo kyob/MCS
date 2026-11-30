@@ -10,6 +10,7 @@ use App\Libraries\Enrichment\IsmaliciousSerwis;
 use App\Libraries\Enrichment\LmsMapowanieSerwis;
 use App\Libraries\Enrichment\RipestatSerwis;
 use App\Libraries\Enrichment\SpamratsClient;
+use App\Libraries\Enrichment\TorvpnSerwis;
 use App\Libraries\Enrichment\SpamratsSerwis;
 use App\Libraries\Enrichment\SpeedtestSerwis;
 use App\Libraries\CzasUi;
@@ -86,6 +87,7 @@ class Ip extends BaseController
             'greynoise'   => $greynoiseTryb !== 'brak_klucza',
             'spamrats'    => $spamratsTryb !== 'brak_klucza',
             'ripestat'    => true, // RIPEstat: darmowe API, bez klucza
+            'torvpn'      => true, // listy publiczne, bez klucza
             'speedtest'   => $speedtest->tryb() !== 'brak_konfiguracji',
         ];
 
@@ -129,6 +131,8 @@ class Ip extends BaseController
                     'spamratsKomunikat'    => $spamratsKomunikat,
                     'ripestatTryb'         => 'api',
                     'ripestatCache'        => null,
+                    'torvpnTryb'           => 'db',
+                    'torvpnCache'          => null,
                     'dnsblTryb'            => $dnsblTryb,
                     'dnsblCache'           => null,
                     'dnsblKomunikat'       => $dnsblKomunikat,
@@ -166,6 +170,9 @@ class Ip extends BaseController
         $ripestat      = new RipestatSerwis();
         $ripestatTryb  = $ripestat->tryb();
         $ripestatCache = $ripestat->podgladCache($ip);
+        $torvpn      = new TorvpnSerwis();
+        $torvpnTryb  = $torvpn->tryb();
+        $torvpnCache = $torvpn->podgladCache($ip);
         $dnsblCache    = $dnsbl->podgladCache($ip);
         $greynoiseCache = null;
         try {
@@ -255,6 +262,8 @@ class Ip extends BaseController
             'spamratsKomunikat'    => $spamratsKomunikat,
             'ripestatTryb'         => $ripestatCache !== null ? 'cache' : $ripestatTryb,
             'ripestatCache'        => $ripestatCache,
+            'torvpnTryb'           => $torvpnCache !== null ? 'cache' : $torvpnTryb,
+            'torvpnCache'          => $torvpnCache,
             'dnsblTryb'            => $dnsblCache !== null ? 'cache' : $dnsblTryb,
             'dnsblCache'           => $dnsblCache,
             'dnsblKomunikat'       => $dnsblKomunikat,
@@ -328,6 +337,14 @@ class Ip extends BaseController
     public function ripestat(string $ip)
     {
         return $this->enrichment(RipestatSerwis::class, $ip, 'brak_zrodla');
+    }
+
+    /**
+     * Enrichment Tor/VPN/hosting (listy z pluginu torvpn) pod sesją. Nie pisze do indeksu/badge.
+     */
+    public function torvpn(string $ip)
+    {
+        return $this->enrichment(TorvpnSerwis::class, $ip, 'brak_zrodla');
     }
 
     /**

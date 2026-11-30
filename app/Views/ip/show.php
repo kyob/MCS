@@ -13,7 +13,7 @@ $badgeWaga = static function (string $waga): string {
 };
 $asAsn = (int) ($asAsn ?? \App\Libraries\Siec\AsMatcher::asn());
 $wtyczki = array_merge(
-    ['lms' => true, 'abuseipdb' => true, 'ismalicious' => true, 'greynoise' => true, 'spamrats' => true, 'ripestat' => true, 'speedtest' => true],
+    ['lms' => true, 'abuseipdb' => true, 'ismalicious' => true, 'greynoise' => true, 'spamrats' => true, 'ripestat' => true, 'torvpn' => true, 'speedtest' => true],
     is_array($wtyczkiIp ?? null) ? $wtyczkiIp : [],
 );
 ?>
@@ -633,6 +633,54 @@ $wtyczki = array_merge(
 </div>
 <?php endif; ?>
 
+<?php if ($wtyczki['torvpn']): ?>
+<div class="card border-0 shadow-sm rounded-3 mb-4" id="panel-torvpn">
+    <div class="card-header bg-transparent border-0 pt-3 px-3 pb-0">
+        <h2 class="h5 mb-0">
+            <i class="bi bi-eye-slash me-1 text-secondary" aria-hidden="true"></i>
+            Tor / VPN / hosting
+        </h2>
+    </div>
+    <div class="card-body">
+
+        <div class="alert alert-danger border-0 rounded-3 py-2" id="torvpn-komunikat" role="alert" hidden></div>
+
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+            <button type="button" class="btn btn-primary" id="torvpn-sprawdz"
+                data-url="<?= site_url('ip/' . $ip . '/enrichment/torvpn') ?>" data-metoda="post">
+                Sprawdź Tor/VPN
+            </button>
+            <button type="button" class="btn btn-outline-secondary" id="torvpn-force"
+                data-url="<?= site_url('ip/' . $ip . '/enrichment/torvpn') ?>" data-metoda="post" data-force="1">
+                Odśwież
+            </button>
+            <span class="small text-body-secondary" id="torvpn-status">
+                tryb: <?= esc((string) ($torvpnTryb ?? '—')) ?> · listy z pluginu torvpn
+            </span>
+        </div>
+
+        <div id="torvpn-wynik" class="enrichment-wynik" aria-live="polite" <?= empty($torvpnCache) ? 'hidden' : '' ?>>
+            <?php $tv = is_array($torvpnCache ?? null) ? ($torvpnCache['wynik'] ?? []) : []; ?>
+            <dl class="row mb-0 small">
+                <dt class="col-sm-3 col-md-2 text-body-secondary">Wynik</dt>
+                <dd class="col-sm-9 col-md-10" id="tv-czytor"><?= ! empty($tv['czy_tor']) ? '<span class="badge text-bg-danger">Tor exit</span>' : '<span class="badge text-bg-secondary">nie znaleziono</span>' ?></dd>
+                <dt class="col-sm-3 col-md-2 text-body-secondary">Trafienia</dt>
+                <dd class="col-sm-9 col-md-10" id="tv-trafienia">
+                    <?php $tr = is_array($tv['trafienia'] ?? null) ? $tv['trafienia'] : []; ?>
+                    <?php if ($tr === []): ?>—<?php else: ?>
+                        <?php foreach ($tr as $t): ?>
+                            <span class="badge <?= ($t['kategoria'] ?? '') === 'tor' ? 'text-bg-danger' : 'text-bg-warning me-1' ?>"><?= esc(($t['kategoria'] ?? '?') . ' · ' . ($t['cidr'] ?? '')) ?></span>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </dd>
+                <dt class="col-sm-3 col-md-2 text-body-secondary">Sprawdzono</dt>
+                <dd class="col-sm-9 col-md-10" id="tv-checked"><?= esc(\App\Libraries\CzasUi::pokaz((string) (($torvpnCache['checked_at'] ?? '')) ?: '—', '—')) ?></dd>
+            </dl>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <div class="card border-0 shadow-sm rounded-3 mb-4" id="panel-dnsbl">
     <div class="card-header bg-transparent border-0 pt-3 px-3 pb-0">
         <h2 class="h5 mb-0">
@@ -1157,6 +1205,75 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
         var b = document.getElementById(id);
         if (b && !b.disabled) {
             b.addEventListener('click', function () { odpytajRs(b); });
+        }
+    });
+})();
+</script>
+
+<script>
+(function () {
+    function tekst(v) {
+        return (v === null || v === undefined || v === '') ? '—' : String(v);
+    }
+    function pokazTv(dane) {
+        var box = document.getElementById('torvpn-wynik');
+        if (!box) return;
+        box.hidden = false;
+        var w = (dane.wynik || {}).wynik || {};
+        var tr = Array.isArray(w.trafienia) ? w.trafienia : [];
+        var el = document.getElementById('tv-czytor');
+        if (el) {
+            el.innerHTML = w.czy_tor
+                ? '<span class="badge text-bg-danger">Tor exit</span>'
+                : '<span class="badge text-bg-secondary">nie znaleziono</span>';
+        }
+        var te = document.getElementById('tv-trafienia');
+        if (te) {
+            if (!tr.length) {
+                te.textContent = '—';
+            } else {
+                te.innerHTML = tr.map(function (t) {
+                    var cls = t.kategoria === 'tor' ? 'text-bg-danger' : 'text-bg-warning me-1';
+                    return '<span class="badge ' + cls + '">' + [t.kategoria, t.cidr].filter(Boolean).join(' · ') + '</span>';
+                }).join('');
+            }
+        }
+        document.getElementById('tv-checked').textContent = tekst((dane.wynik || {}).checked_at);
+        var st = document.getElementById('torvpn-status');
+        if (st) {
+            st.textContent = 'tryb: ' + tekst(dane.tryb) + (dane.z_cache ? ' (z pamięci podręcznej)' : '') + ' · listy z pluginu torvpn';
+        }
+    }
+    function pokazTvBlad(msg) {
+        var el = document.getElementById('torvpn-komunikat');
+        if (!el) return;
+        el.hidden = false;
+        el.textContent = msg || 'Błąd enrichment Tor/VPN.';
+    }
+    function odpytajTv(btn) {
+        var url = btn.getAttribute('data-url');
+        if (!url) return;
+        btn.disabled = true;
+        window.mcsPrzyciskZajety(btn, true);
+        window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", true);
+        window.mcsZapytaj(btn, url)
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (x) {
+                if (!x.j || !x.j.ok) {
+                    pokazTvBlad((x.j && x.j.blad) ? x.j.blad : 'Błąd enrichment Tor/VPN.');
+                    return;
+                }
+                var el = document.getElementById('torvpn-komunikat');
+                if (el) { el.hidden = true; el.textContent = ''; }
+                pokazTv(x.j);
+            })
+            .catch(function () { pokazTvBlad('Nie udało się połączyć z MCS.'); })
+            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", false); });
+    }
+    ['torvpn-sprawdz', 'torvpn-force'].forEach(function (id) {
+        var b = document.getElementById(id);
+        if (b && !b.disabled) {
+            b.addEventListener('click', function () { odpytajTv(b); });
         }
     });
 })();
