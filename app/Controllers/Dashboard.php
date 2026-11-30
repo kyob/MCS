@@ -559,8 +559,10 @@ class Dashboard extends BaseController
                 ->orderBy('started_at', 'DESC')
                 ->limit(50)
                 ->get()->getResultArray();
+            $encje = (new \McsPluginy\ioda\Serwis($db))->encje();
         } catch (\Throwable $e) {
             $blad = 'Nie udało się odczytać danych IODA (czy migracje są uruchomione?).';
+            $encje = [];
         }
 
         return view('dashboard/ioda', $this->daneWidoku('ioda', [
@@ -568,6 +570,7 @@ class Dashboard extends BaseController
             'alerty'   => $alerty,
             'stan'     => $stan,
             'historia' => $historia,
+            'encje'    => $encje,
         ]));
     }
 

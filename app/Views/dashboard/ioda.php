@@ -23,7 +23,18 @@ $fmtEvent  = static fn ($ts): string => $ts ? gmdate('Y-m-d H:i', (int) $ts) . '
             <?php endif; ?>
         </p>
     </div>
-    <a class="btn btn-outline-secondary" href="https://ioda.inetintel.cc.gatech.edu/" target="_blank" rel="noopener noreferrer">IODA ↗</a>
+    <div class="d-flex flex-wrap gap-2">
+        <?php foreach (($encje ?? []) as $e): ?>
+            <?php
+            $kod = $e['typ'] === 'asn' ? ltrim($e['kod'], 'AaSs') : $e['kod'];
+            $url = 'https://ioda.inetintel.cc.gatech.edu/' . $e['typ'] . '/' . rawurlencode($kod);
+            ?>
+            <a class="btn btn-outline-secondary" href="<?= esc($url) ?>" target="_blank" rel="noopener noreferrer">
+                IODA <?= esc($e['kod']) ?> ↗
+            </a>
+        <?php endforeach; ?>
+        <a class="btn btn-outline-secondary" href="https://ioda.inetintel.cc.gatech.edu/" target="_blank" rel="noopener noreferrer">IODA ↗</a>
+    </div>
 </div>
 
 <?php if ($blad !== null): ?>
@@ -41,10 +52,18 @@ $fmtEvent  = static fn ($ts): string => $ts ? gmdate('Y-m-d H:i', (int) $ts) . '
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0 align-middle">
                 <thead><tr>
-                    <th>Encja</th><th>Źródło</th><th>Od</th><th>Level</th><th>Score</th><th>Stan</th>
+                    <th>Encja</th><th>Źródło</th><th>Od</th><th>Level</th><th>Score</th><th>Stan</th><th></th>
                 </tr></thead>
                 <tbody>
                     <?php foreach ($alerty as $a): ?>
+                    <?php
+                    $iodaUrl = null;
+                    if (($a['entity_typ'] ?? '') === 'asn') {
+                        $iodaUrl = 'https://ioda.inetintel.cc.gatech.edu/asn/' . rawurlencode(ltrim((string) $a['entity_kod'], 'AaSs'));
+                    } elseif (($a['entity_typ'] ?? '') === 'country') {
+                        $iodaUrl = 'https://ioda.inetintel.cc.gatech.edu/country/' . rawurlencode((string) $a['entity_kod']);
+                    }
+                    ?>
                     <tr class="<?= ($a['aktywne'] ?? false) ? 'table-danger' : '' ?>">
                         <td><span class="badge text-bg-secondary me-1"><?= esc((string) $a['entity_typ']) ?></span><?= esc((string) $a['entity_kod']) ?></td>
                         <td class="font-monospace"><?= esc((string) $a['datasource']) ?></td>
@@ -55,6 +74,11 @@ $fmtEvent  = static fn ($ts): string => $ts ? gmdate('Y-m-d H:i', (int) $ts) . '
                         </td>
                         <td class="font-monospace"><?= esc((string) ($a['score'] ?? '—')) ?></td>
                         <td><?= ($a['aktywne'] ?? false) ? '<span class="badge text-bg-danger">aktywny</span>' : '<span class="badge text-bg-light text-body-secondary">zdjęty</span>' ?></td>
+                        <td>
+                            <?php if ($iodaUrl !== null): ?>
+                                <a href="<?= esc($iodaUrl) ?>" target="_blank" rel="noopener noreferrer" class="small">IODA ↗</a>
+                            <?php endif; ?>
+                        </td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
