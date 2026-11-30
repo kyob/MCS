@@ -73,7 +73,7 @@ final class KevEpssTest extends CIUnitTestCase
     public function testKlientKevUrl(): void
     {
         $this->assertStringContainsString('cisa.gov', Klient::KEV_URL);
-        $this->assertStringContainsString('epss.cyentia.com', Klient::EPSS_URL);
+        $this->assertStringContainsString('epss.empiricalsecurity.com', Klient::EPSS_URL);
     }
 
     public function testKlientPobierzKevMockHttp(): void
