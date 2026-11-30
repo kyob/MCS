@@ -258,7 +258,7 @@ final class OpcjeMcsTest extends CIUnitTestCase
     public function testNieMaSekretowAniSciezekWWww(): void
     {
         foreach (OpcjeMcs::definicje() as $klucz => $def) {
-            if (($def['typ'] ?? '') === 'secret') {
+            if (rtrim((string) ($def['typ'] ?? ''), '?') === 'secret') {
                 continue; // edycja poza formularzem Opcji (np. modal SNDS)
             }
             $this->assertDoesNotMatchRegularExpression(

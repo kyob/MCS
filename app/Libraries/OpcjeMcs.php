@@ -56,7 +56,7 @@ final class OpcjeMcs
             'env_dawny' => 'mcs.as198050.asn',
         ];
         $d['mcs.ripeAudit.asn'] = [
-            'grupa' => 'Sieć / AS', 'etykieta' => 'RIPE audyt — ASN (puste = własny AS z „ASN globalny”)', 'typ' => 'text', 'domyslna' => '',
+            'grupa' => 'Sieć / AS', 'etykieta' => 'RIPE audyt — ASN (puste = własny AS z „ASN globalny”)', 'typ' => 'text?', 'domyslna' => '',
             'wzorzec'  => '/^(AS)?\d{1,10}$/i',
             'blad_wzorzec' => 'ASN jako liczba (np. 198050) lub „AS198050”; puste = własny AS',
             'opis'     => 'Wtyczka ripe_audit audytuje obiekty RIPE tego AS (inetnum/route/ROA/abuse-c). Puste = mcs.as.asn.',
@@ -324,20 +324,20 @@ final class OpcjeMcs
 
         $d['mcs.genieacs.httpTimeout'] = $http('GenieACS', 60, null)['timeout'];
         $d['mcs.genieacs.nbi'] = [
-            'grupa' => 'GenieACS', 'etykieta' => 'Adres NBI (baseUrl)', 'typ' => 'text', 'domyslna' => '',
+            'grupa' => 'GenieACS', 'etykieta' => 'Adres NBI (baseUrl)', 'typ' => 'text?', 'domyslna' => '',
             'wzorzec'  => '/^https?:\/\/[a-zA-Z0-9.\-]+(:\d+)?\/?$/',
             'blad_wzorzec' => 'adres w formacie https://host:port (np. https://genieacs.example.net:7557)',
             'opis'     => 'np. https://genieacs.example.net:7557 — port NBI (API), nie UI 7547. Edycja: Wtyczki → GenieACS CVE → Połączenie. Puste w DB = wartość z .env.',
         ];
         $d['mcs.genieacs.login'] = [
-            'grupa' => 'GenieACS', 'etykieta' => 'Użytkownik NBI', 'typ' => 'text', 'domyslna' => '',
+            'grupa' => 'GenieACS', 'etykieta' => 'Użytkownik NBI', 'typ' => 'text?', 'domyslna' => '',
             'wzorzec'  => '/^\S{1,128}$/',
             'opis'     => 'Konto z uprawnieniem odczytu urządzeń (NBI). Edycja: Wtyczki → GenieACS CVE → Połączenie.',
         ];
         $d['mcs.genieacs.password'] = [
             'grupa'    => 'GenieACS',
             'etykieta' => 'Hasło NBI',
-            'typ'      => 'secret',
+            'typ'      => 'secret?',
             'domyslna' => '',
             'wzorzec'  => '/^\S{1,256}$/',
             'opis'     => 'Edycja: Wtyczki → GenieACS CVE → Połączenie. Puste w DB = wartość z .env.',
@@ -354,26 +354,26 @@ final class OpcjeMcs
         ];
 
         $d['mcs.ioda.baza'] = [
-            'grupa' => 'IODA', 'etykieta' => 'Adres API (baseUrl)', 'typ' => 'text', 'domyslna' => '',
+            'grupa' => 'IODA', 'etykieta' => 'Adres API (baseUrl)', 'typ' => 'text?', 'domyslna' => '',
             'wzorzec'  => '/^https?:\/\/[a-zA-Z0-9.\-]+(:\d+)?\/?$/',
             'blad_wzorzec' => 'adres w formacie https://host (np. https://api.ioda.inetintel.cc.gatech.edu/v2)',
             'opis'     => 'IODA HTTP API v2. Puste w DB = wartość z .env (domyślnie api.ioda.inetintel.cc.gatech.edu/v2).',
         ];
         $d['mcs.ioda.httpTimeout'] = $http('IODA', 15, null)['timeout'];
         $d['mcs.ioda.asn'] = [
-            'grupa' => 'IODA', 'etykieta' => 'Monitorowany ASN', 'typ' => 'text', 'domyslna' => '',
+            'grupa' => 'IODA', 'etykieta' => 'Monitorowany ASN', 'typ' => 'text?', 'domyslna' => '',
             'wzorzec'  => '/^AS\d{1,10}$/i',
             'blad_wzorzec' => 'format AS198050',
             'opis'     => 'Puste = AS z ustawień sieci (as_cidry). Np. AS198050.',
         ];
         $d['mcs.ioda.kraj'] = [
-            'grupa' => 'IODA', 'etykieta' => 'Monitorowany kraj (ISO 3166-1 alpha-2)', 'typ' => 'text', 'domyslna' => 'PL',
+            'grupa' => 'IODA', 'etykieta' => 'Monitorowany kraj (ISO 3166-1 alpha-2)', 'typ' => 'text?', 'domyslna' => 'PL',
             'wzorzec'  => '/^[A-Z]{2}$/',
             'blad_wzorzec' => 'dwie wielkie litery, np. PL',
             'opis'     => 'Puste = bez kraju. Domyślnie PL.',
         ];
         $d['mcs.rpki.baza'] = [
-            'grupa' => 'RPKI/ROA', 'etykieta' => 'Adres RIPEstat (baseUrl)', 'typ' => 'text', 'domyslna' => '',
+            'grupa' => 'RPKI/ROA', 'etykieta' => 'Adres RIPEstat (baseUrl)', 'typ' => 'text?', 'domyslna' => '',
             'wzorzec'  => '/^https?:\/\/[a-zA-Z0-9.\-]+(:\d+)?\/?$/',
             'blad_wzorzec' => 'adres w formacie https://host (np. https://stat.ripe.net/data)',
             'opis'     => 'RIPEstat data API. Puste w DB = wartość z .env (domyślnie stat.ripe.net/data).',
