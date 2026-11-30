@@ -133,6 +133,7 @@ class Ip extends BaseController
                     'greynoiseKomunikat'   => $greynoiseKomunikat,
                     'speedtestCidr'        => null,
                     'speedtestLiczba24'    => 0,
+                    'cpeTrafienia'       => [],
                     'wtyczkiIp'            => $wtyczkiIp,
                     'flashOk'            => null,
                     'flashBlad'          => null,
@@ -201,7 +202,23 @@ class Ip extends BaseController
             }
         }
 
+        // Podatne CPE klienta (genieacs_cve) dla tego IP.
+        $cpeTrafienia = [];
+        try {
+            $cpeTrafienia = db_connect()->table('mcs_genieacs_cve_trafienia')
+                ->select('device_id, model, producent, firmware, cve, kev, epss_score')
+                ->where('external_ip', $ip)
+                ->where('aktywne', true)
+                ->orderBy('kev', 'DESC')
+                ->orderBy('epss_score', 'DESC')
+                ->limit(50)
+                ->get()->getResultArray();
+        } catch (\Throwable) {
+            $cpeTrafienia = [];
+        }
+
         return view('ip/show', [
+            'cpeTrafienia'       => $cpeTrafienia,
             'title'              => 'IP ' . $ip . ' — MCS',
             'navAktywny'         => 'ip',
             'ipNav'              => $ip,

@@ -720,6 +720,42 @@ $wtyczki = array_merge(
 </div>
 
 <?php
+$cpeTrafienia = is_array($cpeTrafienia ?? null) ? $cpeTrafienia : [];
+$cpeKev = count(array_filter($cpeTrafienia, static fn ($t) => ! empty($t['kev'])));
+?>
+<?php if ($cpeTrafienia !== []): ?>
+<div class="card border-0 shadow-sm rounded-3 mb-4" id="cpe-trafienia">
+    <div class="card-header bg-body-secondary border-0 rounded-top-3 pt-3 px-3 pb-2">
+        <h2 class="h5 mb-0 fw-semibold">
+            <i class="bi bi-router me-1 text-danger" aria-hidden="true"></i>
+            Podatne CPE (GenieACS) — <?= count($cpeTrafienia) ?> CVE<?= $cpeKev > 0 ? ', w tym ' . $cpeKev . ' z CISA KEV' : '' ?>
+        </h2>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0 align-middle">
+                <thead>
+                    <tr><th>Urządzenie</th><th>Model</th><th>CVE</th><th>KEV</th><th>EPSS</th></tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($cpeTrafienia as $t): ?>
+                        <tr>
+                            <td class="small text-body-secondary font-monospace"><?= esc((string) ($t['device_id'] ?? '')) ?></td>
+                            <td><?= esc(trim(($t['producent'] ?? '') . ' ' . ($t['model'] ?? '')) ?: '—') ?>
+                                <?php if (! empty($t['firmware'])): ?><br><span class="small text-body-secondary">fw <?= esc((string) $t['firmware']) ?></span><?php endif; ?></td>
+                            <td class="font-monospace small"><?= esc((string) ($t['cve'] ?? '')) ?></td>
+                            <td><?= ! empty($t['kev']) ? '<span class="badge text-bg-danger">KEV</span>' : '<span class="text-body-secondary">—</span>' ?></td>
+                            <td class="small"><?= isset($t['epss_score']) ? esc(number_format((float) $t['epss_score'], 4)) : '—' ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
+<?php
 $stCidr   = isset($speedtestCidr) && is_string($speedtestCidr) && $speedtestCidr !== '' ? $speedtestCidr : null;
 $stLiczba = (int) ($speedtestLiczba24 ?? 0);
 $stSlowo  = $stLiczba === 1 ? 'test'
