@@ -46,7 +46,8 @@ class CreateMcsTorvpn extends Migration
         $this->forge->addUniqueKey(['zrodlo', 'cidr', 'ip']);
         $this->forge->addKey('kategoria');
         $this->forge->createTable('mcs_torvpn_wpisy', true);
-        // GIN dla szybkiego dopasowania host(ip) << cidr
+        // GIN dla szybkiego dopasowania host(ip) << cidr — inet_ops wymaga btree_gin
+        $this->db->query('CREATE EXTENSION IF NOT EXISTS btree_gin');
         $this->db->query('CREATE INDEX IF NOT EXISTS mcs_torvpn_wpisy_cidr_gin ON mcs_torvpn_wpisy USING gin (cidr inet_ops)');
 
         $this->forge->addField([
