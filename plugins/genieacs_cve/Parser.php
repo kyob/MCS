@@ -24,8 +24,14 @@ final class Parser
         $oui    = $this->val($deviceId['_OUI'] ?? null);
         $serial = $this->val($deviceId['_SerialNumber'] ?? null);
 
-        $igd = is_array($dev['InternetGatewayDevice'] ?? null) ? $dev['InternetGatewayDevice'] : [];
-        $info = is_array($igd['DeviceInfo'] ?? null) ? $igd['DeviceInfo'] : [];
+        // TR-069 (stare CPE): dane płasko pod InternetGatewayDevice. TR-181 (nowsze, np. Archer NX200): pod Device.*.
+        $igd   = is_array($dev['InternetGatewayDevice'] ?? null) ? $dev['InternetGatewayDevice'] : [];
+        $tr181 = is_array($dev['Device'] ?? null) ? $dev['Device'] : [];
+        if ($igd === [] && is_array($tr181['InternetGatewayDevice'] ?? null)) {
+            $igd = $tr181['InternetGatewayDevice'];
+        }
+        $info = is_array($igd['DeviceInfo'] ?? null) ? $igd['DeviceInfo']
+            : (is_array($tr181['DeviceInfo'] ?? null) ? $tr181['DeviceInfo'] : []);
         // Producent/model: najpierw _deviceId (zawsze płaskie), fallback DeviceInfo.*._value.
         $producent = $this->val($deviceId['_Manufacturer'] ?? null) ?: $this->val($info['Manufacturer'] ?? null);
         // Model: najpierw DeviceInfo.ModelName (prawdziwy model), fallback _ProductClass (często tylko „Router”).
@@ -37,13 +43,20 @@ final class Parser
 
         $externalIp = $this->pierwszyExternalIp($igd['WANDevice'] ?? null);
         if ($externalIp === null) {
-            // Fallback: IP z ConnectionRequestURL (ManagementServer) — część CPE nie raportuje ExternalIPAddress.
-            $cru = $this->val($igd['ManagementServer']['ConnectionRequestURL'] ?? null);
+            // Fallback 1: IP z ConnectionRequestURL (ManagementServer) — część CPE nie raportuje ExternalIPAddress.
+            $cru = $this->val($igd['ManagementServer']['ConnectionRequestURL'] ?? null)
+                ?: $this->val($tr181['ManagementServer']['ConnectionRequestURL'] ?? null);
             if (preg_match('#https?://([0-9a-fA-F.:]+)#', $cru, $m) && filter_var($m[1], FILTER_VALIDATE_IP)) {
                 $externalIp = $m[1];
             }
         }
-        $wanMac     = $this->pierwszyMac($igd['WANDevice'] ?? null);
+        if ($externalIp === null) {
+            // Fallback 2 (TR-181, brak IGD): pierwszy publiczny IPv4 interfejsu Up w Device.IP.Interface.*.
+            $externalIp = $this->pierwszyWanIpTr181($tr181['IP']['Interface'] ?? null);
+        }
+        $wanMac     = $this->pierwszyMac($igd['WANDevice'] ?? null)
+            ?: $this->pierwszyMac($tr181['Ethernet']['Interface'] ?? null)
+            ?: $this->macZCia($this->val($info['X_TP_MACAddress'] ?? null));
 
         return [
             'device_id'   => $id,
@@ -67,6 +80,53 @@ final class Parser
         }
 
         return is_scalar($v) ? trim((string) $v) : '';
+    }
+
+    /**
+     * TR-181: pierwszy publiczny adres IPv4 interfejsu ze Status=Up (pomija LAN 192.168/10/172.16-31 i 0.0.0.0).
+     */
+    private function pierwszyWanIpTr181(mixed $interfaces): ?string
+    {
+        if (! is_array($interfaces)) {
+            return null;
+        }
+        foreach ($interfaces as $iface) {
+            if (! is_array($iface)) {
+                continue;
+            }
+            if ($this->val($iface['Status'] ?? null) !== 'Up') {
+                continue;
+            }
+            $ip = null;
+            foreach (($iface['IPv4Address'] ?? []) as $addr) {
+                if (is_array($addr)) {
+                    $kandydat = $this->val($addr['IPAddress'] ?? null);
+                    if (filter_var($kandydat, FILTER_VALIDATE_IP)) {
+                        $ip = $kandydat;
+                        break;
+                    }
+                }
+            }
+            if ($ip === null || ! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                continue;
+            }
+
+            return $ip;
+        }
+
+        return null;
+    }
+
+    /**
+     * Walidacja formatu MAC.
+     */
+    private function macZCia(string $mac): ?string
+    {
+        if (preg_match('/^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$/', $mac)) {
+            return mb_strtolower($mac);
+        }
+
+        return null;
     }
 
     /**

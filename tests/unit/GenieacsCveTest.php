@@ -48,6 +48,74 @@ final class GenieacsCveTest extends CIUnitTestCase
         $this->assertSame('91.231.70.55', $r['external_ip']);
     }
 
+    public function testParserUrzadzenieTr181DeviceBezIgd(): void
+    {
+        // Archer NX200 (TR-181): brak InternetGatewayDevice, dane pod Device.*.
+        $dev = [
+            '_id'       => '3C7895-Archer%20NX200-22590MD002286',
+            '_deviceId' => ['_id' => '3C7895-Archer%20NX200-22590MD002286', '_OUI' => '3C7895', '_SerialNumber' => '22590MD002286'],
+            'Device'    => [
+                'DeviceInfo' => [
+                    'Manufacturer'    => ['_value' => 'TP-Link'],
+                    'ModelName'       => ['_value' => 'Archer NX200'],
+                    'SoftwareVersion' => ['_value' => '1.2.0'],
+                    'X_TP_MACAddress' => ['_value' => '3C:78:95:80:72:83'],
+                ],
+                'ManagementServer' => [
+                    'ConnectionRequestURL' => ['_value' => 'http://91.231.80.9:7547/tr069'],
+                ],
+                'IP' => [
+                    'Interface' => [
+                        1 => ['Name' => ['_value' => 'br0'], 'Status' => ['_value' => 'Up'], 'IPv4Address' => [1 => ['IPAddress' => ['_value' => '192.168.1.1']]]],
+                        4 => ['Name' => ['_value' => 'eth0.2@0'], 'Status' => ['_value' => 'Up'], 'IPv4Address' => [1 => ['IPAddress' => ['_value' => '91.231.80.9']]]],
+                        5 => ['Name' => ['_value' => 'ccmni2'], 'Status' => ['_value' => 'Down'], 'IPv4Address' => [1 => ['IPAddress' => ['_value' => '10.20.30.40']]]],
+                    ],
+                ],
+                'Ethernet' => [
+                    'Interface' => [
+                        1 => ['MACAddress' => ['_value' => '3C:78:95:80:72:83']],
+                    ],
+                ],
+            ],
+        ];
+
+        $parser = new Parser();
+        $r      = $parser->urzadzenie($dev);
+
+        $this->assertNotNull($r);
+        $this->assertSame('TP-Link', $r['producent']);
+        $this->assertSame('Archer NX200', $r['model']);
+        $this->assertSame('1.2.0', $r['firmware']);
+        // ConnectionRequestURL wygrywa nad IP.Interface (oba publiczne tu, ale CRU ma priorytet).
+        $this->assertSame('91.231.80.9', $r['external_ip']);
+        $this->assertSame('3c:78:95:80:72:83', $r['wan_mac']);
+    }
+
+    public function testParserUrzadzenieTr181FallbackIpZInterfejsu(): void
+    {
+        // Brak ConnectionRequestURL — IP brany z Device.IP.Interface (pomija LAN i interfejsy Down).
+        $dev = [
+            '_id'       => 'X-NX-1',
+            '_deviceId' => ['_id' => 'X-NX-1'],
+            'Device'    => [
+                'IP' => [
+                    'Interface' => [
+                        1 => ['Status' => ['_value' => 'Up'], 'IPv4Address' => [1 => ['IPAddress' => ['_value' => '192.168.1.1']]]],
+                        3 => ['Status' => ['_value' => 'Down'], 'IPv4Address' => [1 => ['IPAddress' => ['_value' => '91.1.1.1']]]],
+                        4 => ['Status' => ['_value' => 'Up'], 'IPv4Address' => [1 => ['IPAddress' => ['_value' => '91.231.80.9']]]],
+                    ],
+                ],
+            ],
+        ];
+
+        $parser = new Parser();
+        $r      = $parser->urzadzenie($dev);
+
+        $this->assertNotNull($r);
+        $this->assertSame('91.231.80.9', $r['external_ip']);
+        $this->assertNull($r['wan_mac']);
+    }
+
     public function testParserUrzadzenieBezId(): void
     {
         $parser = new Parser();
