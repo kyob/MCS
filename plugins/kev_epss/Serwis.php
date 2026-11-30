@@ -135,17 +135,15 @@ final class Serwis
                 ['kev = EXCLUDED.kev', 'kev_date_released = EXCLUDED.kev_date_released', 'kev_due_date = EXCLUDED.kev_due_date', 'kev_vulnerability = EXCLUDED.kev_vulnerability', 'kev_action = EXCLUDED.kev_action', 'kev_ransomware = EXCLUDED.kev_ransomware', 'epss_score = EXCLUDED.epss_score', 'epss_percentile = EXCLUDED.epss_percentile', 'ostatni_import_at = EXCLUDED.ostatni_import_at'],
             );
         }
-        // CVE które zniknęły z KEV — oznacz jako nie-KEV (chunky, bez whereNotIn na dużej liście).
+        // CVE które zniknęły z KEV — oznacz jako nie-KEV (jedno zapytanie, pełna lista KEV).
         $kevCve = array_keys($kevByCve);
-        foreach (array_chunk($kevCve, 500) as $chunk) {
-            $this->db->table('mcs_kev_epss')
-                ->where('kev', true)
-                ->whereNotIn('cve', $chunk)
-                ->set('kev', false)
-                ->update();
-        }
         if ($kevCve === []) {
             $this->db->table('mcs_kev_epss')->where('kev', true)->set('kev', false)->update();
+        } else {
+            $this->db->query(
+                'UPDATE mcs_kev_epss SET kev = false WHERE kev = true AND cve <> ALL (?)',
+                [$kevCve],
+            );
         }
         $this->db->transComplete();
 
