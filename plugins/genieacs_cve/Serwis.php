@@ -145,7 +145,7 @@ final class Serwis
                             'podmiot_typ'      => 'ip',
                             'podmiot'          => $cpe['external_ip'],
                             'zaobserwowano_at' => $teraz,
-                            'waga'             => $c['kev'] ? 90 : 60,
+                            'waga'             => $c['kev'] ? 'critical' : 'high',
                             'wersja_wagi'      => 'v1',
                             'kategoria'        => 'cpe_cve',
                             'tytul'            => sprintf('Podatne CPE: %s %s (%s) — %s%s', $cpe['producent'], $cpe['model'], $cpe['firmware'], $c['cve'], $c['kev'] ? ' [KEV]' : ''),
