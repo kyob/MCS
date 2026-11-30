@@ -32,7 +32,8 @@ final class Parser
         $model     = $this->val($info['ModelName'] ?? null) ?: $this->val($deviceId['_ProductClass'] ?? null);
 
         $sw       = is_array($igd['SoftwareVersion'] ?? null) ? $igd['SoftwareVersion'] : [];
-        $firmware = $this->val($sw['FirmwareVersion'] ?? null);
+        // Firmware: DeviceInfo.SoftwareVersion (płaski string) albo SoftwareVersion.FirmwareVersion._value.
+        $firmware = $this->val($info['SoftwareVersion'] ?? null) ?: $this->val($sw['FirmwareVersion'] ?? null);
 
         $externalIp = $this->pierwszyExternalIp($igd['WANDevice'] ?? null);
 
