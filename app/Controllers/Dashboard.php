@@ -541,6 +541,36 @@ class Dashboard extends BaseController
         ]));
     }
 
+    public function ioda()
+    {
+        $blad    = null;
+        $alerty  = [];
+        $stan    = null;
+        $historia = [];
+        try {
+            $db = db_connect();
+            $alerty = $db->table('mcs_ioda_alerty')
+                ->orderBy('aktywne', 'DESC')
+                ->orderBy('event_from', 'DESC')
+                ->limit(200)
+                ->get()->getResultArray();
+            $stan = $db->table('mcs_ioda_stan')->where('id', 1)->get()->getRowArray() ?: null;
+            $historia = $db->table('mcs_ioda_historia')
+                ->orderBy('started_at', 'DESC')
+                ->limit(50)
+                ->get()->getResultArray();
+        } catch (\Throwable $e) {
+            $blad = 'Nie udało się odczytać danych IODA (czy migracje są uruchomione?).';
+        }
+
+        return view('dashboard/ioda', $this->daneWidoku('ioda', [
+            'blad'     => $blad,
+            'alerty'   => $alerty,
+            'stan'     => $stan,
+            'historia' => $historia,
+        ]));
+    }
+
     public function threatfox()
     {
         $blad = null;
@@ -933,6 +963,7 @@ class Dashboard extends BaseController
             'spamhaus'          => 'Spamhaus DROP — MCS',
             'threatfox'         => 'ThreatFox IOC — MCS',
             'genieacs'          => 'GenieACS CVE — MCS',
+            'ioda'              => 'IODA outage — MCS',
             default             => 'Przegląd — MCS',
         };
 

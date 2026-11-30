@@ -46,6 +46,11 @@ class PluginSeeder
             'opis'   => 'Enrichment stat.ripe.net (abuse contact, ASN, prefiks, geolokacja, RPKI) per IP. Darmowe API, bez klucza. Panel na /ip/{ip}; poza indeksem badge.',
         ],
         [
+            'zrodlo' => 'ioda',
+            'nazwa'  => 'IODA outage',
+            'opis'   => 'IODA (Georgia Tech): outage\'y internetu dla własnego ASN i kraju (BGP, active probing, IBR). Darmowe API v2, bez klucza, raz na 1 h. Aktywne outage\'y → incydenty + /dashboard/ioda.',
+        ],
+        [
             'zrodlo' => 'dnsbl',
             'nazwa'  => 'DNSBL (AS)',
             'opis'   => 'Skan DNSBL własnych IP: codziennie LMS∩AS, raz/tydzień pełne AS. Listy i skan regulujesz w /admin/ustawienia/opcje (grupa DNSBL). UCEPROTECT+SpamCop+DroneBL (darmowe strefy). Incydenty + /dashboard/dnsbl + /ip/{ip}.',

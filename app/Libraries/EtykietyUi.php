@@ -27,6 +27,7 @@ class EtykietyUi
         'spamhaus'           => 'Spamhaus DROP',
         'threatfox'          => 'ThreatFox',
         'botnet_cl'          => 'botnet.cl',
+        'ioda'               => 'IODA outage',
     ];
 
     /** @var array<string, string> */

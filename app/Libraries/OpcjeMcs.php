@@ -346,6 +346,32 @@ final class OpcjeMcs
             'grupa' => 'GenieACS', 'etykieta' => 'Tylko CVE z katalogu CISA KEV', 'typ' => 'enum', 'domyslna' => 'nie', 'opcje' => ['tak', 'nie'],
             'opis'  => 'tak = dopasowanie tylko do aktywnie eksploatowanych CVE (mniej false positive).',
         ];
+
+        $d['mcs.ioda.baza'] = [
+            'grupa' => 'IODA', 'etykieta' => 'Adres API (baseUrl)', 'typ' => 'text', 'domyslna' => '',
+            'wzorzec'  => '/^https?:\/\/[a-zA-Z0-9.\-]+(:\d+)?\/?$/',
+            'blad_wzorzec' => 'adres w formacie https://host (np. https://api.ioda.inetintel.cc.gatech.edu/v2)',
+            'opis'     => 'IODA HTTP API v2. Puste w DB = wartość z .env (domyślnie api.ioda.inetintel.cc.gatech.edu/v2).',
+        ];
+        $d['mcs.ioda.httpTimeout'] = $http('IODA', 15, null)['timeout'];
+        $d['mcs.ioda.asn'] = [
+            'grupa' => 'IODA', 'etykieta' => 'Monitorowany ASN', 'typ' => 'text', 'domyslna' => '',
+            'wzorzec'  => '/^AS\d{1,10}$/i',
+            'blad_wzorzec' => 'format AS198050',
+            'opis'     => 'Puste = AS z ustawień sieci (as_cidry). Np. AS198050.',
+        ];
+        $d['mcs.ioda.kraj'] = [
+            'grupa' => 'IODA', 'etykieta' => 'Monitorowany kraj (ISO 3166-1 alpha-2)', 'typ' => 'text', 'domyslna' => 'PL',
+            'wzorzec'  => '/^[A-Z]{2}$/',
+            'blad_wzorzec' => 'dwie wielkie litery, np. PL',
+            'opis'     => 'Puste = bez kraju. Domyślnie PL.',
+        ];
+        $d['mcs.ioda.minScore'] = [
+            'grupa' => 'IODA', 'etykieta' => 'Minimalny score alertu dla incydentu', 'typ' => 'text', 'domyslna' => '0',
+            'wzorzec'  => '/^\d+(\.\d+)?$/',
+            'blad_wzorzec' => 'liczba >= 0 (np. 0, 100)',
+            'opis'     => 'Alerty IODA (level warning/critical) z value poniżej progu nie tworzą incydentu. 0 = każdy aktywny outage.',
+        ];
         $d['mcs.greynoise.cacheTtl']      = $ttl('GreyNoise', 7 * self::DOBA);
         $d['mcs.greynoise.httpTimeout']   = $http('GreyNoise', 15, null)['timeout'];
         $d['mcs.greynoise.apiKey'] = [

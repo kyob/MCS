@@ -21,6 +21,7 @@ final class WidocznoscWtyczek
             'speedtest' => self::bezpiecznie(static fn (): bool => (new SpeedtestSerwis())->tryb() !== 'brak_konfiguracji'),
             'threatfox' => self::bezpiecznie(static fn (): bool => trim(OpcjeMcs::tekst('mcs.threatfox.authKey'), " \t\n\r\0\x0B'\"") !== ''),
             'genieacs_cve' => self::bezpiecznie(static fn (): bool => trim(OpcjeMcs::tekst('mcs.genieacs.nbi'), " \t\n\r\0\x0B'\"") !== ''),
+            'ioda' => true, // IODA: darmowe API, bez klucza
         ];
     }
 
