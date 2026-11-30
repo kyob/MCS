@@ -22,26 +22,26 @@ Każde źródło to katalog `plugins/{zrodlo}/` (kontrakt: [plugins/README.md](p
 
 | Wtyczka | Co pobiera | Incydenty |
 |---|---|---|
-| `shadowserver` | raporty Shadowserver (IMAP) | tak |
-| `play` | zgłoszenia abuse Play | tak |
-| `snds` | Microsoft SNDS (token) | tak |
-| `mojecert` | MojeCert (API) | tak |
-| `cert_n6` | CERT N6 (API: bearer / apiKey / cert klienta) | tak |
-| `wanguard` | Wanguard (API) | tak |
-| `wazuh` | Wazuh (API, alerty) | tak |
-| `cloudflare_botnet` | Cloudflare Botnet Intelligence (API) | tak |
-| `spoofer` | CAIDA Spoofer — BCP38, spoofowalne prefiksy | tak |
 | `blocklist_de` | blocklist.de — ataki z ostatnich 48 h (ssh, mail, bruteforce, bots, strongips) | tak |
-| `urlhaus` | URLhaus abuse.ch — recent CSV (adresy malware) | tylko gdy host = adres IP |
-| `threatfox` | ThreatFox abuse.ch — IOC `ip` / `ip:port`, wymaga Auth-Key | tak (trafienia) |
 | `botnet_cl` | botnet.cl — publiczne obserwacje ataków dla ASN (`/asn/{ASN}`) | tak (prefiksy nachodzące na AS) |
-| `spamhaus` | lokalne dopasowanie DROP / DROPv6 / ASN-DROP do prefiksów AS | tak |
+| `cert_n6` | CERT N6 (API: bearer / apiKey / cert klienta) | tak |
+| `cloudflare_botnet` | Cloudflare Botnet Intelligence (API) | tak |
 | `dnsbl` | skaner DNSBL własnych adresów IP (z panelu lub cron) | tak |
 | `greynoise` | GreyNoise Community API — enrichment IP | tylko enrichment |
 | `ismalicious` | isMalicious — enrichment IP | tylko enrichment |
-| `spamrats` | SpamRats RATS-All — enrichment IP | tylko enrichment |
 | `lms_mapowanie` | LMS — IP → komputer / abonent | tylko enrichment |
+| `mojecert` | MojeCert (API) | tak |
+| `play` | zgłoszenia abuse Play | tak |
+| `shadowserver` | raporty Shadowserver (IMAP) | tak |
+| `snds` | Microsoft SNDS (token) | tak |
+| `spamhaus` | lokalne dopasowanie DROP / DROPv6 / ASN-DROP do prefiksów AS | tak |
+| `spamrats` | SpamRats RATS-All — enrichment IP | tylko enrichment |
 | `speedtest` | Ookla Servers reporting (portal lub CSV) — agregaty /24, /48 | tylko enrichment |
+| `spoofer` | CAIDA Spoofer — BCP38, spoofowalne prefiksy | tak |
+| `threatfox` | ThreatFox abuse.ch — IOC `ip` / `ip:port`, wymaga Auth-Key | tak (trafienia) |
+| `urlhaus` | URLhaus abuse.ch — recent CSV (adresy malware) | tylko gdy host = adres IP |
+| `wanguard` | Wanguard (API) | tak |
+| `wazuh` | Wazuh (API, alerty) | tak |
 
 Enrichment `abuseipdb` nie jest wtyczką — działa jako serwis: `php spark mcs:abuseipdb <ip>`.
 
