@@ -46,6 +46,10 @@ $etykietaZrodla = static function (string $zrodlo): array {
 <form method="post" action="<?= site_url('admin/ustawienia/opcje') ?>">
     <?= csrf_field() ?>
 
+    <?php
+    // Sekcje alfabetycznie (tak w spisie treści, jak i poniżej) — ksort zachowuje klucze.
+    ksort($grupy, SORT_STRING | SORT_FLAG_CASE);
+    ?>
     <?php if (count($grupy) > 1): ?>
         <nav class="mb-4" aria-label="Spis treści sekcji">
             <div class="d-flex flex-wrap gap-2">
