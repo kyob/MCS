@@ -36,6 +36,13 @@ final class Parser
         $firmware = $this->val($info['SoftwareVersion'] ?? null) ?: $this->val($sw['FirmwareVersion'] ?? null);
 
         $externalIp = $this->pierwszyExternalIp($igd['WANDevice'] ?? null);
+        if ($externalIp === null) {
+            // Fallback: IP z ConnectionRequestURL (ManagementServer) — część CPE nie raportuje ExternalIPAddress.
+            $cru = $this->val($igd['ManagementServer']['ConnectionRequestURL'] ?? null);
+            if (preg_match('#https?://([0-9a-fA-F.:]+)#', $cru, $m) && filter_var($m[1], FILTER_VALIDATE_IP)) {
+                $externalIp = $m[1];
+            }
+        }
         $wanMac     = $this->pierwszyMac($igd['WANDevice'] ?? null);
 
         return [
