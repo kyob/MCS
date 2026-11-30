@@ -37,7 +37,7 @@ class Klient
         $baza = trim((string) \App\Libraries\OpcjeMcs::tekst('mcs.rpki.baza'));
         $t    = \App\Libraries\OpcjeMcs::int('mcs.rpki.httpTimeout');
 
-        return new self($baza !== '' ? $baza : self::BAZA_DOMYSLNA, $t > 0 ? $t : 15, $http);
+        return new self($baza !== '' ? $baza : self::BAZA_DOMYSLNA, $t > 0 ? $t : 30, $http);
     }
 
     /**
@@ -101,10 +101,17 @@ class Klient
     }
 
     /**
+     * GET z jednym ponowieniem (RIPEstat czasem zwraca timeout przy pierwszym zapytaniu).
+     *
      * @return array{ok: bool, http_code: int, body: string, blad: string}
      */
     private function get(string $url): array
     {
+        $r = ($this->http)($url, $this->timeout);
+        if ($r['ok']) {
+            return $r;
+        }
+
         return ($this->http)($url, $this->timeout);
     }
 
