@@ -513,16 +513,18 @@ class Dashboard extends BaseController
         try {
             $db = db_connect();
             $trafienia = $db->table('mcs_genieacs_cve_trafienia t')
-                ->select('t.external_ip, t.device_id, t.producent, t.model, t.firmware, t.cve, t.kev, t.epss_score')
+                ->select('t.external_ip, t.device_id, u.producent, t.model, t.firmware, t.cve, t.kev, t.epss_score')
+                ->join('mcs_genieacs_cve_urzadzenia u', 'u.device_id = t.device_id', 'left')
                 ->where('t.aktywne', true)
                 ->orderBy('t.kev', 'DESC')
                 ->orderBy('t.epss_score', 'DESC')
                 ->limit(200)
                 ->get()->getResultArray();
-            $topModele = $db->table('mcs_genieacs_cve_trafienia')
-                ->select('producent, model, count(*) AS liczba, count(*) FILTER (WHERE kev) AS kev')
-                ->where('aktywne', true)
-                ->groupBy('producent, model')
+            $topModele = $db->table('mcs_genieacs_cve_trafienia t')
+                ->select('u.producent, t.model, count(*) AS liczba, count(*) FILTER (WHERE t.kev) AS kev')
+                ->join('mcs_genieacs_cve_urzadzenia u', 'u.device_id = t.device_id', 'left')
+                ->where('t.aktywne', true)
+                ->groupBy('u.producent, t.model')
                 ->orderBy('liczba', 'DESC')
                 ->limit(10)
                 ->get()->getResultArray();
