@@ -46,8 +46,10 @@ final class Parser
             // Fallback 1: IP z ConnectionRequestURL (ManagementServer) — część CPE nie raportuje ExternalIPAddress.
             $cru = $this->val($igd['ManagementServer']['ConnectionRequestURL'] ?? null)
                 ?: $this->val($tr181['ManagementServer']['ConnectionRequestURL'] ?? null);
-            if (preg_match('#https?://([0-9a-fA-F.:]+)#', $cru, $m) && filter_var($m[1], FILTER_VALIDATE_IP)) {
-                $externalIp = $m[1];
+            // parse_url: host bez portu (CRU typu http://91.231.80.9:7547/tr069) i z nawiasami IPv6.
+            $host = parse_url($cru, PHP_URL_HOST);
+            if (is_string($host) && filter_var($host, FILTER_VALIDATE_IP)) {
+                $externalIp = $host;
             }
         }
         if ($externalIp === null) {
