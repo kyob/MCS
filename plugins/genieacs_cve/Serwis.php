@@ -97,32 +97,45 @@ final class Serwis
                     continue;
                 }
                 $liczbaUrzadzen++;
-                $this->db->table('mcs_genieacs_cve_urzadzenia')->upsert([
-                    'device_id'       => $cpe['device_id'],
-                    'oui'             => $cpe['oui'],
-                    'producent'       => $cpe['producent'],
-                    'model'           => $cpe['model'],
-                    'firmware'        => $cpe['firmware'],
-                    'external_ip'     => $cpe['external_ip'],
-                    'serial'          => $cpe['serial'],
-                    'ostatni_seen_at' => $teraz,
-                ], ['device_id']);
+                \App\Libraries\ZapisBatch::upsert(
+                    $this->db,
+                    'mcs_genieacs_cve_urzadzenia',
+                    [[
+                        'device_id'       => $cpe['device_id'],
+                        'oui'             => $cpe['oui'],
+                        'producent'       => $cpe['producent'],
+                        'model'           => $cpe['model'],
+                        'firmware'        => $cpe['firmware'],
+                        'external_ip'     => $cpe['external_ip'],
+                        'serial'          => $cpe['serial'],
+                        'ostatni_seen_at' => $teraz,
+                    ]],
+                    '(device_id)',
+                    ['oui = EXCLUDED.oui', 'producent = EXCLUDED.producent', 'model = EXCLUDED.model', 'firmware = EXCLUDED.firmware', 'external_ip = EXCLUDED.external_ip', 'serial = EXCLUDED.serial', 'ostatni_seen_at = EXCLUDED.ostatni_seen_at'],
+                );
 
                 $cve = $this->parser->dopasujCve($cpe, $kevEpss, $minEpss, $kevOnly);
                 foreach ($cve as $c) {
                     $liczbaTrafien++;
-                    $this->db->table('mcs_genieacs_cve_trafienia')->upsert([
-                        'device_id'   => $cpe['device_id'],
-                        'cve'         => $c['cve'],
-                        'external_ip' => $cpe['external_ip'],
-                        'model'       => $cpe['model'],
-                        'firmware'    => $cpe['firmware'],
-                        'kev'         => $c['kev'],
-                        'epss_score' => $c['epss_score'],
-                        'kategoria'   => 'cpe_cve',
-                        'aktywne'     => true,
-                        'ostatnie_at' => $teraz,
-                    ], ['device_id', 'cve']);
+                    \App\Libraries\ZapisBatch::upsert(
+                        $this->db,
+                        'mcs_genieacs_cve_trafienia',
+                        [[
+                            'device_id'   => $cpe['device_id'],
+                            'cve'         => $c['cve'],
+                            'external_ip' => $cpe['external_ip'],
+                            'model'       => $cpe['model'],
+                            'firmware'    => $cpe['firmware'],
+                            'kev'         => $c['kev'],
+                            'epss_score' => $c['epss_score'],
+                            'kategoria'   => 'cpe_cve',
+                            'aktywne'     => true,
+                            'pierwsze_at' => $teraz,
+                            'ostatnie_at' => $teraz,
+                        ]],
+                        '(device_id, cve)',
+                        ['external_ip = EXCLUDED.external_ip', 'model = EXCLUDED.model', 'firmware = EXCLUDED.firmware', 'kev = EXCLUDED.kev', 'epss_score = EXCLUDED.epss_score', 'aktywne = EXCLUDED.aktywne', 'ostatnie_at = EXCLUDED.ostatnie_at'],
+                    );
 
                     // Incydent tylko gdy IP klienta należy do naszego AS.
                     if ($cpe['external_ip'] !== null && $this->matcher->czyNaszeIp($cpe['external_ip'])) {

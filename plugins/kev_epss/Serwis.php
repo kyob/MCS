@@ -110,10 +110,11 @@ final class Serwis
 
         $this->db->transStart();
         foreach (array_chunk($wszystkieCve, 500) as $chunk) {
+            $wiersze = [];
             foreach ($chunk as $cve) {
                 $kev  = $kevByCve[$cve] ?? null;
                 $epss = $epssRekordy[$cve] ?? null;
-                $this->db->table('mcs_kev_epss')->upsert([
+                $wiersze[] = [
                     'cve'               => $cve,
                     'kev'               => $kev !== null,
                     'kev_date_released' => $kev['date_released'] ?? null,
@@ -124,8 +125,15 @@ final class Serwis
                     'epss_score'        => $epss['score'] ?? null,
                     'epss_percentile'   => $epss['percentile'] ?? null,
                     'ostatni_import_at' => $teraz,
-                ], ['cve']);
+                ];
             }
+            \App\Libraries\ZapisBatch::upsert(
+                $this->db,
+                'mcs_kev_epss',
+                $wiersze,
+                '(cve)',
+                ['kev = EXCLUDED.kev', 'kev_date_released = EXCLUDED.kev_date_released', 'kev_due_date = EXCLUDED.kev_due_date', 'kev_vulnerability = EXCLUDED.kev_vulnerability', 'kev_action = EXCLUDED.kev_action', 'kev_ransomware = EXCLUDED.kev_ransomware', 'epss_score = EXCLUDED.epss_score', 'epss_percentile = EXCLUDED.epss_percentile', 'ostatni_import_at = EXCLUDED.ostatni_import_at'],
+            );
         }
         // CVE które zniknęły z KEV — oznacz jako nie-KEV.
         $this->db->table('mcs_kev_epss')
