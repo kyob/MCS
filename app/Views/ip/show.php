@@ -621,8 +621,8 @@ $wtyczki = array_merge(
                 ?></dd>
                 <dt class="col-sm-3 col-md-2 text-body-secondary">Kraj / netname</dt>
                 <dd class="col-sm-9 col-md-10" id="rs-geo"><?= esc(trim((string) ($rs['kraj'] ?? '') . ' ' . (string) ($rs['netname'] ?? '')) ?: '—') ?></dd>
-                <dt class="col-sm-3 col-md-2 text-body-secondary">RPKI</dt>
-                <dd class="col-sm-9 col-md-10" id="rs-rpki"><?= esc((string) ($rs['rpki'] ?? '—')) ?></dd>
+                <dt class="col-sm-3 col-md-2 text-body-secondary">Widoczność RIS (v4)</dt>
+                <dd class="col-sm-9 col-md-10 font-monospace" id="rs-rpki"><?= esc((string) ($rs['ris_peers'] ?? '—')) ?></dd>
                 <dt class="col-sm-3 col-md-2 text-body-secondary">Sprawdzono</dt>
                 <dd class="col-sm-9 col-md-10" id="rs-checked"><?= esc(\App\Libraries\CzasUi::pokaz((string) (($ripestatCache['checked_at'] ?? '')) ?: '—', '—')) ?></dd>
                 <dt class="col-sm-3 col-md-2 text-body-secondary">Źródło danych</dt>
@@ -1119,7 +1119,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
         document.getElementById('rs-abuse').textContent = abuse;
         var geo = [w.kraj, w.netname].filter(function (x) { return x; }).join(' ');
         document.getElementById('rs-geo').textContent = geo !== '' ? geo : '—';
-        document.getElementById('rs-rpki').textContent = tekst(w.rpki);
+        document.getElementById('rs-rpki').textContent = tekst(w.ris_peers);
         document.getElementById('rs-checked').textContent = tekst((dane.wynik || {}).checked_at);
         document.getElementById('rs-zrodlo').textContent = tekst((dane.wynik || {}).zrodlo_danych);
         var st = document.getElementById('ripestat-status');

@@ -56,21 +56,25 @@ final class RipestatClientTest extends CIUnitTestCase
     {
         $client = new RipestatClient();
         $dane   = [
-            'abuse-contact-finder' => ['abuse_contacts' => [['email' => 'abuse@example.net'], ['email' => 'abuse@example.net'], ['phone' => '+48']]],
-            'network-info'          => ['asn' => 198050, 'prefix' => '91.231.80.0/22', 'holder' => 'ALFA-SYSTEM'],
-            'whois'                 => ['records' => [[['inetnum: 91.231.80.0 - 91.231.83.255', 'country: PL', 'netname: ALFA-NET', 'descr: Alfa System']]]],
-            'routing-status'        => ['announced' => true, 'validity' => ['state' => 'valid']],
+            'abuse-contact-finder' => ['abuse_contacts' => ['abuse@example.net', 'abuse@example.net']],
+            'network-info'          => ['asns' => ['198050'], 'prefix' => '91.231.80.0/22'],
+            'whois'                 => ['records' => [[[
+                ['key' => 'inetnum', 'value' => '91.231.80.0/22'],
+                ['key' => 'country', 'value' => 'PL'],
+                ['key' => 'netname', 'value' => 'PL-ALFA-SYSTEM-20110914'],
+                ['key' => 'descr', 'value' => 'Alfa System'],
+                ['key' => 'org', 'value' => 'ORG-MPTA12-RIPE'],
+            ]]]],
+            'routing-status'        => ['visibility' => ['v4' => ['ris_peers_seeing' => 324, 'total_ris_peers' => 324]]],
         ];
         $s = $client->spłaszcz($dane);
 
         $this->assertSame(['abuse@example.net'], $s['abuse_contacts']);
         $this->assertSame('198050', $s['asn']);
         $this->assertSame('91.231.80.0/22', $s['prefix']);
-        $this->assertSame('ALFA-SYSTEM', $s['holder']);
+        $this->assertSame('Alfa System', $s['holder']);
         $this->assertSame('PL', $s['kraj']);
-        $this->assertSame('ALFA-NET', $s['netname']);
-        $this->assertSame('Alfa System', $s['descr']);
-        $this->assertSame('valid', $s['rpki']);
-        $this->assertTrue($s['routing_announced']);
+        $this->assertSame('PL-ALFA-SYSTEM-20110914', $s['netname']);
+        $this->assertSame('324/324', $s['ris_peers']);
     }
 }

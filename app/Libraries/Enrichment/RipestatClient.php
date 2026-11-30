@@ -83,46 +83,49 @@ class RipestatClient
      */
     public function spłaszcz(array $dane): array
     {
+        // abuse-contact-finder: abuse_contacts to lista stringów (e-maile).
         $abuse = $dane['abuse-contact-finder']['abuse_contacts'] ?? [];
         $abuseEmails = [];
         foreach ($abuse as $c) {
-            if (is_array($c) && ! empty($c['email'])) {
+            if (is_string($c) && $c !== '') {
+                $abuseEmails[] = $c;
+            } elseif (is_array($c) && ! empty($c['email'])) {
                 $abuseEmails[] = (string) $c['email'];
             }
         }
+        // network-info: asns = lista stringów, prefix; brak holder (holder jest w whois).
         $net = $dane['network-info'] ?? [];
-        $whois = $dane['whois'] ?? [];
-        $routing = $dane['routing-status'] ?? [];
-        $rpki = $routing['validity'] ?? null;
-
-        // whois: records = lista linii tekstowych; kraj/netname/descr z pierwszych pasujących.
-        $kraj = null;
-        $netname = null;
-        $descr = null;
-        foreach (($whois['records'][0][0] ?? []) as $linia) {
-            if (is_string($linia)) {
-                if ($kraj === null && preg_match('/^country:\s*(\S+)/i', $linia, $m)) {
-                    $kraj = strtoupper($m[1]);
-                }
-                if ($netname === null && preg_match('/^netname:\s*(\S+)/i', $linia, $m)) {
-                    $netname = $m[1];
-                }
-                if ($descr === null && preg_match('/^descr:\s*(.+)$/i', $linia, $m)) {
-                    $descr = trim($m[1]);
-                }
+        $asns = $net['asns'] ?? [];
+        // whois: records[0] = lista obiektów {key, value}.
+        $whois = $dane['whois']['records'][0][0] ?? [];
+        $kraj = $netname = $descr = $org = null;
+        foreach ($whois as $pole) {
+            if (! is_array($pole)) {
+                continue;
+            }
+            $key = strtolower((string) ($pole['key'] ?? ''));
+            $val = (string) ($pole['value'] ?? '');
+            if ($key === 'country' && $kraj === null) {
+                $kraj = strtoupper($val);
+            } elseif ($key === 'netname' && $netname === null) {
+                $netname = $val;
+            } elseif ($key === 'descr' && $descr === null) {
+                $descr = $val;
+            } elseif ($key === 'org' && $org === null) {
+                $org = $val;
             }
         }
+        $routing = $dane['routing-status'] ?? [];
+        $vis = $routing['visibility']['v4'] ?? null;
 
         return [
             'abuse_contacts' => array_values(array_unique($abuseEmails)),
-            'asn'            => isset($net['asn']) ? (string) $net['asn'] : null,
+            'asn'            => is_array($asns) && $asns !== [] ? (string) $asns[0] : null,
             'prefix'         => $net['prefix'] ?? null,
-            'holder'         => $net['holder'] ?? null,
+            'holder'         => $descr ?: $org,
             'kraj'           => $kraj,
             'netname'        => $netname,
-            'descr'          => $descr,
-            'rpki'           => is_array($rpki) ? ($rpki['state'] ?? null) : (is_string($rpki) ? $rpki : null),
-            'routing_announced' => $routing['announced'] ?? null,
+            'ris_peers'      => is_array($vis) ? ($vis['ris_peers_seeing'] ?? null) . '/' . ($vis['total_ris_peers'] ?? null) : null,
         ];
     }
 
