@@ -75,8 +75,8 @@ class Pluginy extends BaseController
                 'threatfox' => $this->stanKlucza('mcs.threatfox.authKey'),
             ],
             'genieacs' => [
-                'baseUrl'  => OpcjeMcs::odczyt('mcs.genieacs.baseUrl'),
-                'username' => OpcjeMcs::odczyt('mcs.genieacs.username'),
+                'baseUrl'  => OpcjeMcs::odczyt('mcs.genieacs.nbi'),
+                'username' => OpcjeMcs::odczyt('mcs.genieacs.login'),
                 'password' => $this->stanKlucza('mcs.genieacs.password'),
             ],
         ]);
@@ -185,8 +185,8 @@ class Pluginy extends BaseController
     public function zapiszGenieacs()
     {
         $wartosci = [
-            'mcs.genieacs.baseUrl'  => trim((string) $this->request->getPost('mcs_genieacs_baseUrl')),
-            'mcs.genieacs.username' => trim((string) $this->request->getPost('mcs_genieacs_username')),
+            'mcs.genieacs.nbi'  => trim((string) $this->request->getPost('mcs_genieacs_nbi')),
+            'mcs.genieacs.login' => trim((string) $this->request->getPost('mcs_genieacs_login')),
             'mcs.genieacs.password' => trim((string) $this->request->getPost('mcs_genieacs_password')),
         ];
         $wynik = OpcjeMcs::zapisz(model(UstawieniaModel::class), $wartosci);

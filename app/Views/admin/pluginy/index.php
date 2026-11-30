@@ -412,17 +412,17 @@ $genieacsPassword = is_array($genieacs['password'] ?? null) ? $genieacs['passwor
                     Dane z panelu mają pierwszeństwo przed <code>.env</code>. Puste pole wraca do wartości z <code>.env</code>.
                 </p>
                 <div class="mb-3">
-                    <label class="form-label" for="mcs_genieacs_baseUrl">Adres NBI (baseUrl)</label>
-                    <input type="text" class="form-control font-monospace" id="mcs_genieacs_baseUrl"
-                           name="mcs_genieacs_baseUrl" autocomplete="off"
+                    <label class="form-label" for="mcs_genieacs_nbi">Adres NBI (baseUrl)</label>
+                    <input type="text" class="form-control font-monospace" id="mcs_genieacs_nbi"
+                           name="mcs_genieacs_nbi" autocomplete="off"
                            placeholder="https://genieacs.example.net:7557"
                            value="<?= esc($genieacsBaseUrl['wartosc'], 'attr') ?>">
                     <div class="form-text">Port NBI API (zazwyczaj 7557), nie port UI (7547). Źródło: <?= esc($genieacsBaseUrl['zrodlo']) ?>.</div>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label" for="mcs_genieacs_username">Użytkownik NBI</label>
-                    <input type="text" class="form-control font-monospace" id="mcs_genieacs_username"
-                           name="mcs_genieacs_username" autocomplete="off"
+                    <label class="form-label" for="mcs_genieacs_login">Użytkownik NBI</label>
+                    <input type="text" class="form-control font-monospace" id="mcs_genieacs_login"
+                           name="mcs_genieacs_login" autocomplete="off"
                            value="<?= esc($genieacsUsername['wartosc'], 'attr') ?>">
                     <div class="form-text">Konto z uprawnieniem odczytu urządzeń. Źródło: <?= esc($genieacsUsername['zrodlo']) ?>.</div>
                 </div>

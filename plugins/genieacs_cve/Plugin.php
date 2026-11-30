@@ -77,8 +77,8 @@ class Plugin implements SourcePluginInterface
      */
     public function opisPolaczenia(): array
     {
-        $baseUrl  = \App\Libraries\OpcjeMcs::odczyt('mcs.genieacs.baseUrl');
-        $username = \App\Libraries\OpcjeMcs::odczyt('mcs.genieacs.username');
+        $baseUrl  = \App\Libraries\OpcjeMcs::odczyt('mcs.genieacs.nbi');
+        $username = \App\Libraries\OpcjeMcs::odczyt('mcs.genieacs.login');
         $password = \App\Libraries\OpcjeMcs::odczyt('mcs.genieacs.password');
         $minEpss  = \App\Libraries\OpcjeMcs::tekst('mcs.genieacs.minEpss');
         $pozycje = [

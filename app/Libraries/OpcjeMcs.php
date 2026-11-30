@@ -314,12 +314,12 @@ final class OpcjeMcs
         $d['mcs.kevEpss.httpTimeout'] = $http('CISA KEV + EPSS', 60, null)['timeout'];
 
         $d['mcs.genieacs.httpTimeout'] = $http('GenieACS', 60, null)['timeout'];
-        $d['mcs.genieacs.baseUrl'] = [
+        $d['mcs.genieacs.nbi'] = [
             'grupa' => 'GenieACS', 'etykieta' => 'Adres NBI (baseUrl)', 'typ' => 'text', 'domyslna' => '',
             'wzorzec'  => '/^https?:\/\/[a-zA-Z0-9.\-]+(:\d+)?\/?$/',
             'opis'     => 'np. https://genieacs.example.net:7557 — port NBI (API), nie UI 7547. Edycja: Wtyczki → GenieACS CVE → Połączenie. Puste w DB = wartość z .env.',
         ];
-        $d['mcs.genieacs.username'] = [
+        $d['mcs.genieacs.login'] = [
             'grupa' => 'GenieACS', 'etykieta' => 'Użytkownik NBI', 'typ' => 'text', 'domyslna' => '',
             'wzorzec'  => '/^\S{1,128}$/',
             'opis'     => 'Konto z uprawnieniem odczytu urządzeń (NBI). Edycja: Wtyczki → GenieACS CVE → Połączenie.',

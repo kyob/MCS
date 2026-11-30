@@ -57,7 +57,7 @@ final class Serwis
     public function uruchom(): array
     {
         if (! $this->klient->czySkonfigurowany()) {
-            return ['status' => 'blad', 'msg' => 'brak konfiguracji mcs.genieacs.baseUrl/username/password', 'urzadzenia' => 0, 'trafienia' => 0];
+            return ['status' => 'blad', 'msg' => 'brak konfiguracji mcs.genieacs.nbi/username/password', 'urzadzenia' => 0, 'trafienia' => 0];
         }
 
         $zapisany = $this->stan->odczyt(self::ZRODLO);

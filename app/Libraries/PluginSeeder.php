@@ -98,7 +98,7 @@ class PluginSeeder
         [
             'zrodlo' => 'genieacs_cve',
             'nazwa'  => 'GenieACS CVE',
-            'opis'   => 'Inwentarz CPE z GenieACS (TR-069) dopasowany do CISA KEV/EPSS: wykrywa klientów z podatnymi urządzeniami. Wymaga mcs.genieacs.baseUrl + dane logowania. Incydenty per IP klienta.',
+            'opis'   => 'Inwentarz CPE z GenieACS (TR-069) dopasowany do CISA KEV/EPSS: wykrywa klientów z podatnymi urządzeniami. Wymaga mcs.genieacs.nbi + dane logowania. Incydenty per IP klienta.',
         ],
     ];
 
