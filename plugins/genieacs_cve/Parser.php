@@ -26,15 +26,16 @@ final class Parser
         $oui    = (string) ($deviceId['_OUI'] ?? '');
         $serial = (string) ($deviceId['_SerialNumber'] ?? '');
 
+        // GenieACS NBI: pola TR-069 to obiekty {_value: ...}; płaskie stringi też akceptujemy (testy).
         $info = $dev['InternetGatewayDevice']['DeviceInfo'] ?? null;
-        $producent = is_array($info) ? (string) ($info['Manufacturer'] ?? '') : '';
-        $model     = is_array($info) ? (string) ($info['ModelName'] ?? '') : '';
+        $producent = is_array($info) ? $this->val($info['Manufacturer'] ?? null) : '';
+        $model     = is_array($info) ? $this->val($info['ModelName'] ?? null) : '';
 
         $sw       = $dev['InternetGatewayDevice']['SoftwareVersion'] ?? null;
-        $firmware = is_array($sw) ? (string) ($sw['FirmwareVersion'] ?? '') : '';
+        $firmware = is_array($sw) ? $this->val($sw['FirmwareVersion'] ?? null) : '';
 
         $ip = $dev['InternetGatewayDevice']['WANDevice'][1]['WANConnectionDevice'][1]['WANIPConnection'][1]['ExternalIPAddress'] ?? null;
-        $externalIp = is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) ? $ip : null;
+        $externalIp = filter_var($this->val($ip), FILTER_VALIDATE_IP) ?: null;
 
         return [
             'device_id'   => $id,
@@ -45,6 +46,18 @@ final class Parser
             'external_ip' => $externalIp,
             'serial'      => mb_substr($serial, 0, 64),
         ];
+    }
+
+    /**
+     * GenieACS NBI zwraca pola TR-069 jako ['_value' => x]; płaskie wartości też przechodzą.
+     */
+    private function val(mixed $v): string
+    {
+        if (is_array($v)) {
+            $v = $v['_value'] ?? '';
+        }
+
+        return is_scalar($v) ? trim((string) $v) : '';
     }
 
     /**

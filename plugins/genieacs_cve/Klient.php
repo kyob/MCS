@@ -65,7 +65,8 @@ final class Klient
             return ['ok' => false, 'urzadzenia' => [], 'blad' => 'brak konfiguracji mcs.genieacs.*'];
         }
 
-        $url  = $this->baseUrl . '/devices?projection=' . rawurlencode('_deviceId._OUI,_deviceId._SerialNumber,InternetGatewayDevice.DeviceInfo.ModelName,InternetGatewayDevice.DeviceInfo.Manufacturer,InternetGatewayDevice.SoftwareVersion.FirmwareVersion,InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1.ExternalIPAddress');
+        // Bez projection — GenieACS NBI zwraca wtedy pełne obiekty z _value (projection na głębokich polach daje puste {}).
+        $url  = $this->baseUrl . '/devices';
         $headers = ['Accept' => 'application/json'];
         if ($this->username !== '' || $this->password !== '') {
             $headers['Authorization'] = 'Basic ' . base64_encode($this->username . ':' . $this->password);
@@ -115,6 +116,7 @@ final class Klient
         foreach ($headers as $k => $v) {
             $headerLines[] = $k . ': ' . $v;
         }
+        $headerLines[] = 'Accept-Encoding: gzip';
         $ctx = stream_context_create([
             'http' => [
                 'method'        => 'GET',
@@ -136,6 +138,13 @@ final class Klient
         $code = 0;
         if (preg_match('/\s(\d{3})\s/', $httpRaw, $m)) {
             $code = (int) $m[1];
+        }
+        // gzip z Accept-Encoding — streamy HTTP samo dekodują, ale na wszelki wypadek:
+        if (is_string($body) && str_starts_with($body, "\x1f\x8b")) {
+            $dec = @gzdecode($body);
+            if ($dec !== false) {
+                $body = $dec;
+            }
         }
 
         return ['ok' => $code === 200, 'http_code' => $code, 'body' => $body, 'blad' => $code !== 200 ? 'HTTP ' . $code : ''];

@@ -119,4 +119,26 @@ final class GenieacsCveTest extends CIUnitTestCase
         $this->assertTrue($r['ok']);
         $this->assertCount(1, $r['urzadzenia']);
     }
+
+    public function testParserUrzadzenieValueWrap(): void
+    {
+        $dev = [
+            '_deviceId' => ['_id' => 'DEV-2', '_OUI' => 'F0A731', '_SerialNumber' => 'SN2'],
+            'InternetGatewayDevice' => [
+                'DeviceInfo' => [
+                    'Manufacturer' => ['_value' => 'MikroTik', '_type' => 'xsd:string'],
+                    'ModelName'    => ['_value' => 'hEX', '_type' => 'xsd:string'],
+                ],
+                'SoftwareVersion' => ['FirmwareVersion' => ['_value' => '7.13']],
+                'WANDevice' => [1 => ['WANConnectionDevice' => [1 => ['WANIPConnection' => [1 => ['ExternalIPAddress' => ['_value' => '91.231.70.99']]]]]]],
+            ],
+        ];
+        $parser = new Parser();
+        $r = $parser->urzadzenie($dev);
+        $this->assertNotNull($r);
+        $this->assertSame('MikroTik', $r['producent']);
+        $this->assertSame('hEX', $r['model']);
+        $this->assertSame('7.13', $r['firmware']);
+        $this->assertSame('91.231.70.99', $r['external_ip']);
+    }
 }
