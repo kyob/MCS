@@ -619,8 +619,8 @@ $wtyczki = array_merge(
                     $abuse = $rs['abuse_contacts'] ?? [];
                     echo esc(is_array($abuse) && $abuse !== [] ? implode(', ', $abuse) : '—');
                 ?></dd>
-                <dt class="col-sm-3 col-md-2 text-body-secondary">Kraj / miasto</dt>
-                <dd class="col-sm-9 col-md-10" id="rs-geo"><?= esc(trim((string) ($rs['kraj'] ?? '') . ' ' . (string) ($rs['miasto'] ?? '')) ?: '—') ?></dd>
+                <dt class="col-sm-3 col-md-2 text-body-secondary">Kraj / netname</dt>
+                <dd class="col-sm-9 col-md-10" id="rs-geo"><?= esc(trim((string) ($rs['kraj'] ?? '') . ' ' . (string) ($rs['netname'] ?? '')) ?: '—') ?></dd>
                 <dt class="col-sm-3 col-md-2 text-body-secondary">RPKI</dt>
                 <dd class="col-sm-9 col-md-10" id="rs-rpki"><?= esc((string) ($rs['rpki'] ?? '—')) ?></dd>
                 <dt class="col-sm-3 col-md-2 text-body-secondary">Sprawdzono</dt>
@@ -1117,7 +1117,7 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
         document.getElementById('rs-holder').textContent = tekst(w.holder);
         var abuse = Array.isArray(w.abuse_contacts) && w.abuse_contacts.length ? w.abuse_contacts.join(', ') : '—';
         document.getElementById('rs-abuse').textContent = abuse;
-        var geo = [w.kraj, w.miasto].filter(function (x) { return x; }).join(' ');
+        var geo = [w.kraj, w.netname].filter(function (x) { return x; }).join(' ');
         document.getElementById('rs-geo').textContent = geo !== '' ? geo : '—';
         document.getElementById('rs-rpki').textContent = tekst(w.rpki);
         document.getElementById('rs-checked').textContent = tekst((dane.wynik || {}).checked_at);

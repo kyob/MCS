@@ -58,7 +58,7 @@ final class RipestatClientTest extends CIUnitTestCase
         $dane   = [
             'abuse-contact-finder' => ['abuse_contacts' => [['email' => 'abuse@example.net'], ['email' => 'abuse@example.net'], ['phone' => '+48']]],
             'network-info'          => ['asn' => 198050, 'prefix' => '91.231.80.0/22', 'holder' => 'ALFA-SYSTEM'],
-            'geolocation'           => ['locations' => [['country_code' => 'PL', 'city' => 'Gliwice']]],
+            'whois'                 => ['records' => [[['inetnum: 91.231.80.0 - 91.231.83.255', 'country: PL', 'netname: ALFA-NET', 'descr: Alfa System']]]],
             'routing-status'        => ['announced' => true, 'validity' => ['state' => 'valid']],
         ];
         $s = $client->spłaszcz($dane);
@@ -68,7 +68,8 @@ final class RipestatClientTest extends CIUnitTestCase
         $this->assertSame('91.231.80.0/22', $s['prefix']);
         $this->assertSame('ALFA-SYSTEM', $s['holder']);
         $this->assertSame('PL', $s['kraj']);
-        $this->assertSame('Gliwice', $s['miasto']);
+        $this->assertSame('ALFA-NET', $s['netname']);
+        $this->assertSame('Alfa System', $s['descr']);
         $this->assertSame('valid', $s['rpki']);
         $this->assertTrue($s['routing_announced']);
     }

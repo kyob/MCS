@@ -14,12 +14,12 @@ class RipestatClient
 {
     private const BAZA = 'https://stat.ripe.net/data';
 
-    /** Wywołania RIPEstat pobierane per IP. */
+    /** Wywołania RIPEstat pobierane per IP (geolocation/location wycofane przez RIPEstat — 404). */
     private const WYVOLANIA = [
         'abuse-contact-finder',
         'network-info',
         'routing-status',
-        'geolocation',
+        'whois',
     ];
 
     private string $baza;
@@ -91,17 +91,36 @@ class RipestatClient
             }
         }
         $net = $dane['network-info'] ?? [];
-        $geo = $dane['geolocation'] ?? [];
+        $whois = $dane['whois'] ?? [];
         $routing = $dane['routing-status'] ?? [];
         $rpki = $routing['validity'] ?? null;
+
+        // whois: records = lista linii tekstowych; kraj/netname/descr z pierwszych pasujących.
+        $kraj = null;
+        $netname = null;
+        $descr = null;
+        foreach (($whois['records'][0][0] ?? []) as $linia) {
+            if (is_string($linia)) {
+                if ($kraj === null && preg_match('/^country:\s*(\S+)/i', $linia, $m)) {
+                    $kraj = strtoupper($m[1]);
+                }
+                if ($netname === null && preg_match('/^netname:\s*(\S+)/i', $linia, $m)) {
+                    $netname = $m[1];
+                }
+                if ($descr === null && preg_match('/^descr:\s*(.+)$/i', $linia, $m)) {
+                    $descr = trim($m[1]);
+                }
+            }
+        }
 
         return [
             'abuse_contacts' => array_values(array_unique($abuseEmails)),
             'asn'            => isset($net['asn']) ? (string) $net['asn'] : null,
             'prefix'         => $net['prefix'] ?? null,
             'holder'         => $net['holder'] ?? null,
-            'kraj'           => $geo['locations'][0]['country_code'] ?? ($geo['country_code'] ?? null),
-            'miasto'         => $geo['locations'][0]['city'] ?? null,
+            'kraj'           => $kraj,
+            'netname'        => $netname,
+            'descr'          => $descr,
             'rpki'           => is_array($rpki) ? ($rpki['state'] ?? null) : (is_string($rpki) ? $rpki : null),
             'routing_announced' => $routing['announced'] ?? null,
         ];
