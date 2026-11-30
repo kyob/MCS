@@ -28,6 +28,7 @@ class EtykietyUi
         'threatfox'          => 'ThreatFox',
         'botnet_cl'          => 'botnet.cl',
         'ioda'               => 'IODA outage',
+        'rpki'               => 'RPKI/ROA',
     ];
 
     /** @var array<string, string> */

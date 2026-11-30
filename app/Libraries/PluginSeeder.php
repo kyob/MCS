@@ -46,6 +46,11 @@ class PluginSeeder
             'opis'   => 'Enrichment stat.ripe.net (abuse contact, ASN, prefiks, geolokacja, RPKI) per IP. Darmowe API, bez klucza. Panel na /ip/{ip}; poza indeksem badge.',
         ],
         [
+            'zrodlo' => 'rpki',
+            'nazwa'  => 'RPKI/ROA',
+            'opis'   => 'Walidacja ROA (RIPEstat/routinator) + widoczność RIS dla prefiksów własnego AS, raz na 1 h. RPKI invalid / brak ogłoszenia / niska widoczność → incydenty + /dashboard/rpki. Bez klucza.',
+        ],
+        [
             'zrodlo' => 'ioda',
             'nazwa'  => 'IODA outage',
             'opis'   => 'IODA (Georgia Tech): outage\'y internetu dla własnego ASN i kraju (BGP, active probing, IBR). Darmowe API v2, bez klucza, raz na 1 h. Aktywne outage\'y → incydenty + /dashboard/ioda.',

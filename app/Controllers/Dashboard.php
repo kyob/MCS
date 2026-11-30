@@ -574,6 +574,35 @@ class Dashboard extends BaseController
         ]));
     }
 
+    public function rpki()
+    {
+        $blad = null;
+        $prefiksy = [];
+        $stan = null;
+        $historia = [];
+        try {
+            $db = db_connect();
+            $prefiksy = $db->table('mcs_rpki_prefiksy')
+                ->orderBy('problem', 'DESC')
+                ->orderBy('prefix')
+                ->get()->getResultArray();
+            $stan = $db->table('mcs_rpki_stan')->where('id', 1)->get()->getRowArray() ?: null;
+            $historia = $db->table('mcs_rpki_historia')
+                ->orderBy('started_at', 'DESC')
+                ->limit(50)
+                ->get()->getResultArray();
+        } catch (\Throwable $e) {
+            $blad = 'Nie udało się odczytać danych RPKI (czy migracje są uruchomione?).';
+        }
+
+        return view('dashboard/rpki', $this->daneWidoku('rpki', [
+            'blad'      => $blad,
+            'prefiksy'  => $prefiksy,
+            'stan'      => $stan,
+            'historia'  => $historia,
+        ]));
+    }
+
     public function threatfox()
     {
         $blad = null;
@@ -967,6 +996,7 @@ class Dashboard extends BaseController
             'threatfox'         => 'ThreatFox IOC — MCS',
             'genieacs'          => 'GenieACS CVE — MCS',
             'ioda'              => 'IODA outage — MCS',
+            'rpki'              => 'RPKI/ROA — MCS',
             default             => 'Przegląd — MCS',
         };
 

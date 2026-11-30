@@ -366,6 +366,13 @@ final class OpcjeMcs
             'blad_wzorzec' => 'dwie wielkie litery, np. PL',
             'opis'     => 'Puste = bez kraju. Domyślnie PL.',
         ];
+        $d['mcs.rpki.baza'] = [
+            'grupa' => 'RPKI/ROA', 'etykieta' => 'Adres RIPEstat (baseUrl)', 'typ' => 'text', 'domyslna' => '',
+            'wzorzec'  => '/^https?:\/\/[a-zA-Z0-9.\-]+(:\d+)?\/?$/',
+            'blad_wzorzec' => 'adres w formacie https://host (np. https://stat.ripe.net/data)',
+            'opis'     => 'RIPEstat data API. Puste w DB = wartość z .env (domyślnie stat.ripe.net/data).',
+        ];
+        $d['mcs.rpki.httpTimeout'] = $http('RPKI/ROA', 15, null)['timeout'];
         $d['mcs.ioda.minScore'] = [
             'grupa' => 'IODA', 'etykieta' => 'Minimalny score alertu dla incydentu', 'typ' => 'text', 'domyslna' => '0',
             'wzorzec'  => '/^\d+(\.\d+)?$/',

@@ -29,7 +29,7 @@ $mozePanelAdmin = \App\Libraries\Rola::mozePanelAdmin($rolaKod);
 $mozeUzytkownicy = \App\Libraries\Rola::mozeUzytkownicy($rolaKod);
 // Zmienna $wtyczkiMenu pozwala podać dane w testach.
 $wtyczkiMenu = $wtyczkiMenu
-    ?? (! empty($email) ? \App\Libraries\WidocznoscWtyczek::menu() : ['speedtest' => true, 'threatfox' => true, 'ioda' => true]);
+    ?? (! empty($email) ? \App\Libraries\WidocznoscWtyczek::menu() : ['speedtest' => true, 'threatfox' => true, 'ioda' => true, 'rpki' => true]);
 ?>
 
 <nav class="navbar navbar-expand-lg bg-body border-bottom shadow-sm sticky-top">
@@ -45,7 +45,7 @@ $wtyczkiMenu = $wtyczkiMenu
         <div class="collapse navbar-collapse" id="mcsNavbar">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                 <?php
-                $navDashboard = in_array($nav, ['dashboard', 'kolejka', 'problematyczne-ip', 'incydenty', 'speedtest', 'dnsbl', 'spamhaus', 'threatfox', 'ioda'], true);
+                $navDashboard = in_array($nav, ['dashboard', 'kolejka', 'problematyczne-ip', 'incydenty', 'speedtest', 'dnsbl', 'spamhaus', 'threatfox', 'ioda', 'rpki'], true);
                 ?>
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle<?= $navDashboard ? ' active' : '' ?>"
@@ -100,6 +100,12 @@ $wtyczkiMenu = $wtyczkiMenu
                         <li>
                             <a class="dropdown-item<?= $nav === 'ioda' ? ' active' : '' ?>"
                                href="<?= site_url('dashboard/ioda') ?>">IODA outage</a>
+                        </li>
+                        <?php endif; ?>
+                        <?php if (! empty($wtyczkiMenu['rpki'])): ?>
+                        <li>
+                            <a class="dropdown-item<?= $nav === 'rpki' ? ' active' : '' ?>"
+                               href="<?= site_url('dashboard/rpki') ?>">RPKI/ROA</a>
                         </li>
                         <?php endif; ?>
                     </ul>
