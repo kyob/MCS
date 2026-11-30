@@ -129,7 +129,9 @@ final class Serwis
             $uwagi[] = 'MD5 starsze niż lista: ' . implode(', ', $pobrane['md5_stare']);
         }
         $msg = sprintf(
-            'blocklist.de: %d trafień w prefiksach%s',
+            'listy=%d, ip=%d, trafienia=%d%s',
+            count($pobrane['listy']),
+            array_sum(array_map('count', $pobrane['listy'])),
             count($incydenty),
             $uwagi === [] ? '' : ' (' . implode('; ', $uwagi) . ')',
         );

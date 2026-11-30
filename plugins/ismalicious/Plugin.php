@@ -42,7 +42,7 @@ class Plugin implements SourcePluginInterface
         // Cron nie odpytuje API: smoke co 15 min zjadał limit 500 req/mies. (wrzesień 2026).
         // Lookup tylko ręcznie z panelu /ip/{ip} (cache TTL).
         if (! $this->serwis->hasFixture() && $this->serwis->hasCredentials()) {
-            $this->aktualizujHealth(true, 'isMalicious: credentials ustawione; cron nie odpytuje API (limit 500/mies.), lookup ręczny w /ip/{ip}');
+            $this->aktualizujHealth(true, 'klucz=tak, limit=500/mies., api=nie (lookup ręczny /ip/{ip})');
 
             return;
         }

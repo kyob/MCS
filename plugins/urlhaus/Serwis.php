@@ -125,7 +125,8 @@ final class Serwis
         return [
             'status'    => 'ok',
             'msg'       => sprintf(
-                'URLhaus: %d trafień w prefiksach, pominięte domeny %d',
+                'wiersze=%d, trafienia=%d, pominiete=%d',
+                count($parsed['wiersze'] ?? []),
                 count($incydenty),
                 $parsed['pominiete_domeny'],
             ),

@@ -33,8 +33,8 @@ class Plugin implements SourcePluginInterface
         }
 
         $msg = $this->serwis->hasCredentials()
-            ? 'GreyNoise: klucz ustawiony; cron nie odpytuje API, lookup ręczny w /ip/{ip}'
-            : 'GreyNoise: plik lokalny; cron nie odpytuje API, lookup ręczny w /ip/{ip}';
+            ? 'klucz=tak, tryb=community, api=nie (lookup ręczny /ip/{ip})'
+            : 'klucz=nie, tryb=fixture, api=nie (lookup ręczny /ip/{ip})';
         $this->aktualizujHealth(true, $msg);
     }
 

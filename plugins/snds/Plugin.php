@@ -111,11 +111,11 @@ class Plugin implements SourcePluginInterface
         }
 
         $msg = sprintf(
-            'import DataKey OK (%d/%d dni, %d wierszy)%s',
+            'dni=%d/%d, wiersze=%d%s',
             $okDni,
             count($daty),
             $suma,
-            $bledy !== [] ? '; pominięte: ' . implode('; ', array_slice($bledy, 0, 2)) : '',
+            $bledy !== [] ? ', pominiete=' . count($bledy) : '',
         );
         $this->aktualizujHealth(true, mb_substr($msg, 0, 500));
     }
