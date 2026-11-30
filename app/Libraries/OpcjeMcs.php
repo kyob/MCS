@@ -317,6 +317,7 @@ final class OpcjeMcs
         $d['mcs.genieacs.nbi'] = [
             'grupa' => 'GenieACS', 'etykieta' => 'Adres NBI (baseUrl)', 'typ' => 'text', 'domyslna' => '',
             'wzorzec'  => '/^https?:\/\/[a-zA-Z0-9.\-]+(:\d+)?\/?$/',
+            'blad_wzorzec' => 'adres w formacie https://host:port (np. https://genieacs.example.net:7557)',
             'opis'     => 'np. https://genieacs.example.net:7557 — port NBI (API), nie UI 7547. Edycja: Wtyczki → GenieACS CVE → Połączenie. Puste w DB = wartość z .env.',
         ];
         $d['mcs.genieacs.login'] = [
@@ -495,6 +496,16 @@ final class OpcjeMcs
             case 'enum':
                 if (! in_array($v, $def['opcje'] ?? [], true)) {
                     return $err('dozwolone: ' . implode(', ', $def['opcje'] ?? []));
+                }
+
+                return $ok($v);
+
+            case 'text':
+                if (isset($def['wzorzec']) && preg_match($def['wzorzec'], $v) !== 1) {
+                    return $err((string) ($def['blad_wzorzec'] ?? 'nieprawidłowy format wartości'));
+                }
+                if (isset($def['max'])) {
+                    $v = mb_substr($v, 0, (int) $def['max']);
                 }
 
                 return $ok($v);
