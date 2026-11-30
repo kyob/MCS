@@ -14,28 +14,26 @@ final class Parser
      */
     public function urzadzenie(array $dev): ?array
     {
-        $deviceId = $dev['_deviceId'] ?? null;
-        if (! is_array($deviceId)) {
-            return null;
-        }
-        $id = (string) ($deviceId['_id'] ?? '');
+        $deviceId = is_array($dev['_deviceId'] ?? null) ? $dev['_deviceId'] : [];
+        // GenieACS NBI: top-level _id to ID urządzenia; _deviceId._id może nie istnieć.
+        $id = $this->val($dev['_id'] ?? null) ?: $this->val($deviceId['_id'] ?? null);
         if ($id === '') {
             return null;
         }
 
-        $oui    = (string) ($deviceId['_OUI'] ?? '');
-        $serial = (string) ($deviceId['_SerialNumber'] ?? '');
+        $oui    = $this->val($deviceId['_OUI'] ?? null);
+        $serial = $this->val($deviceId['_SerialNumber'] ?? null);
 
-        // GenieACS NBI: pola TR-069 to obiekty {_value: ...}; płaskie stringi też akceptujemy (testy).
-        $info = $dev['InternetGatewayDevice']['DeviceInfo'] ?? null;
-        $producent = is_array($info) ? $this->val($info['Manufacturer'] ?? null) : '';
-        $model     = is_array($info) ? $this->val($info['ModelName'] ?? null) : '';
+        $igd = is_array($dev['InternetGatewayDevice'] ?? null) ? $dev['InternetGatewayDevice'] : [];
+        $info = is_array($igd['DeviceInfo'] ?? null) ? $igd['DeviceInfo'] : [];
+        // Producent/model: najpierw _deviceId (zawsze płaskie), fallback DeviceInfo.*._value.
+        $producent = $this->val($deviceId['_Manufacturer'] ?? null) ?: $this->val($info['Manufacturer'] ?? null);
+        $model     = $this->val($deviceId['_ProductClass'] ?? null) ?: $this->val($info['ModelName'] ?? null);
 
-        $sw       = $dev['InternetGatewayDevice']['SoftwareVersion'] ?? null;
-        $firmware = is_array($sw) ? $this->val($sw['FirmwareVersion'] ?? null) : '';
+        $sw       = is_array($igd['SoftwareVersion'] ?? null) ? $igd['SoftwareVersion'] : [];
+        $firmware = $this->val($sw['FirmwareVersion'] ?? null);
 
-        $ip = $dev['InternetGatewayDevice']['WANDevice'][1]['WANConnectionDevice'][1]['WANIPConnection'][1]['ExternalIPAddress'] ?? null;
-        $externalIp = filter_var($this->val($ip), FILTER_VALIDATE_IP) ?: null;
+        $externalIp = $this->pierwszyExternalIp($igd['WANDevice'] ?? null);
 
         return [
             'device_id'   => $id,
@@ -58,6 +56,37 @@ final class Parser
         }
 
         return is_scalar($v) ? trim((string) $v) : '';
+    }
+
+    /**
+     * Pierwszy ExternalIPAddress z WANDevice.*.WANConnectionDevice.*.WAN{IP,PPP}Connection.*.
+     */
+    private function pierwszyExternalIp(mixed $wanDevice): ?string
+    {
+        if (! is_array($wanDevice)) {
+            return null;
+        }
+        foreach ($wanDevice as $wan) {
+            if (! is_array($wan)) {
+                continue;
+            }
+            foreach ($wan['WANConnectionDevice'] ?? [] as $wcd) {
+                if (! is_array($wcd)) {
+                    continue;
+                }
+                foreach ($wcd as $conn) {
+                    if (! is_array($conn)) {
+                        continue;
+                    }
+                    $ip = $this->val($conn['ExternalIPAddress'] ?? null);
+                    if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                        return $ip;
+                    }
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
