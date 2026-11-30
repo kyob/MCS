@@ -46,8 +46,22 @@ $etykietaZrodla = static function (string $zrodlo): array {
 <form method="post" action="<?= site_url('admin/ustawienia/opcje') ?>">
     <?= csrf_field() ?>
 
+    <?php if (count($grupy) > 1): ?>
+        <nav class="mb-4" aria-label="Spis treści sekcji">
+            <div class="d-flex flex-wrap gap-2">
+                <?php foreach ($grupy as $grupa => $opcje): ?>
+                    <?php $anchor = 'sekcja_' . preg_replace('/[^a-zA-Z0-9_]/', '_', (string) $grupa); ?>
+                    <a href="#<?= esc($anchor, 'attr') ?>" class="badge text-bg-light border text-decoration-none px-2 py-1">
+                        <?= esc((string) $grupa) ?>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </nav>
+    <?php endif; ?>
+
     <?php foreach ($grupy as $grupa => $opcje): ?>
-        <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <?php $anchor = 'sekcja_' . preg_replace('/[^a-zA-Z0-9_]/', '_', (string) $grupa); ?>
+        <div class="card border-0 shadow-sm rounded-3 mb-4" id="<?= esc($anchor, 'attr') ?>">
             <div class="card-header bg-transparent border-0 pt-3 px-3 pb-0">
                 <h2 class="h5 mb-0"><?= esc((string) $grupa) ?></h2>
             </div>
