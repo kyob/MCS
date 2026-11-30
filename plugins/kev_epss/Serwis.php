@@ -135,15 +135,21 @@ final class Serwis
                 ['kev = EXCLUDED.kev', 'kev_date_released = EXCLUDED.kev_date_released', 'kev_due_date = EXCLUDED.kev_due_date', 'kev_vulnerability = EXCLUDED.kev_vulnerability', 'kev_action = EXCLUDED.kev_action', 'kev_ransomware = EXCLUDED.kev_ransomware', 'epss_score = EXCLUDED.epss_score', 'epss_percentile = EXCLUDED.epss_percentile', 'ostatni_import_at = EXCLUDED.ostatni_import_at'],
             );
         }
-        // CVE które zniknęły z KEV — oznacz jako nie-KEV.
-        $this->db->table('mcs_kev_epss')
-            ->where('kev', true)
-            ->whereNotIn('cve', $wszystkieCve === [] ? ['__none__'] : array_keys($kevByCve))
-            ->set('kev', false)
-            ->update();
+        // CVE które zniknęły z KEV — oznacz jako nie-KEV (chunky, bez whereNotIn na dużej liście).
+        $kevCve = array_keys($kevByCve);
+        foreach (array_chunk($kevCve, 500) as $chunk) {
+            $this->db->table('mcs_kev_epss')
+                ->where('kev', true)
+                ->whereNotIn('cve', $chunk)
+                ->set('kev', false)
+                ->update();
+        }
+        if ($kevCve === []) {
+            $this->db->table('mcs_kev_epss')->where('kev', true)->set('kev', false)->update();
+        }
         $this->db->transComplete();
 
-        $this->db->table('mcs_kev_epss_stan')->update(1, [
+        $this->db->table('mcs_kev_epss_stan')->where('id', 1)->update([
             'wynik'        => 'ok',
             'wynik_at'     => $teraz,
             'rekordy_kev'  => count($kevByCve),
@@ -160,7 +166,7 @@ final class Serwis
         $n = $bledyZRzedu + 1;
         $this->stan->zapisz(self::ZRODLO, $this->teraz, ImportHarmonogram::poBledzie($this->teraz, $n), $n);
         $this->log('blad', $msg);
-        $this->db->table('mcs_kev_epss_stan')->update(1, [
+        $this->db->table('mcs_kev_epss_stan')->where('id', 1)->update([
             'wynik'           => 'blad',
             'wynik_at'        => gmdate('Y-m-d H:i:sP', $this->teraz),
             'ostatni_blad'    => mb_substr($msg, 0, 500),

@@ -159,7 +159,7 @@ final class Serwis
                 $this->zapis->zapiszWiele($incydenty);
             }
 
-            $this->db->table('mcs_genieacs_cve_stan')->update(1, [
+            $this->db->table('mcs_genieacs_cve_stan')->where('id', 1)->update([
                 'wynik'           => 'ok',
                 'wynik_at'        => $teraz,
                 'urzadzenia'      => $liczbaUrzadzen,
@@ -203,7 +203,7 @@ final class Serwis
         $n = $bledyZRzedu + 1;
         $this->stan->zapisz(self::ZRODLO, $this->teraz, ImportHarmonogram::poBledzie($this->teraz, $n), $n);
         $this->log('blad', $msg);
-        $this->db->table('mcs_genieacs_cve_stan')->update(1, [
+        $this->db->table('mcs_genieacs_cve_stan')->where('id', 1)->update([
             'wynik'         => 'blad',
             'wynik_at'      => gmdate('Y-m-d H:i:sP', $this->teraz),
             'bledy_z_rzedu' => $n,
