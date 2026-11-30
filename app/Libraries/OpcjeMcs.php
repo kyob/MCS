@@ -311,6 +311,17 @@ final class OpcjeMcs
         // (klucz ze słowem „user” nie może być opcją WWW; patrz OpcjeMcsTest::testNieMaSekretowAniSciezekWWww).
 
         $d['mcs.blocklistDe.httpTimeout'] = $http('blocklist.de', 30, null)['timeout'];
+        $d['mcs.kevEpss.httpTimeout'] = $http('CISA KEV + EPSS', 60, null)['timeout'];
+
+        $d['mcs.genieacs.httpTimeout'] = $http('GenieACS', 60, null)['timeout'];
+        $d['mcs.genieacs.minEpss'] = [
+            'grupa' => 'GenieACS', 'etykieta' => 'Próg EPSS dla incydentu CPE (0..1)', 'typ' => 'float', 'domyslna' => '0.5', 'min' => 0, 'max' => 1,
+            'opis'  => 'CVE z EPSS poniżej progu (i spoza KEV) nie tworzą trafień.',
+        ];
+        $d['mcs.genieacs.kevOnly'] = [
+            'grupa' => 'GenieACS', 'etykieta' => 'Tylko CVE z katalogu CISA KEV', 'typ' => 'bool', 'domyslna' => 'nie',
+            'opis'  => 'tak = dopasowanie tylko do aktywnie eksploatowanych CVE (mniej false positive).',
+        ];
         $d['mcs.greynoise.cacheTtl']      = $ttl('GreyNoise', 7 * self::DOBA);
         $d['mcs.greynoise.httpTimeout']   = $http('GreyNoise', 15, null)['timeout'];
         $d['mcs.greynoise.apiKey'] = [
