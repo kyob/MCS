@@ -503,8 +503,8 @@ final class IpShowViewTest extends CIUnitTestCase
         ]));
 
         // aria-live="polite" na wszystkich sześciu kontenerach wyników
-        $this->assertSame(6, substr_count($html, 'aria-live="polite"'));
-        foreach (['abuseipdb', 'ismalicious', 'greynoise', 'spamrats', 'dnsbl', 'lms'] as $panel) {
+        $this->assertSame(7, substr_count($html, 'aria-live="polite"'));
+        foreach (['abuseipdb', 'ismalicious', 'greynoise', 'spamrats', 'ripestat', 'dnsbl', 'lms'] as $panel) {
             $this->assertMatchesRegularExpression(
                 '/<div id="' . $panel . '-wynik"[^>]*aria-live="polite"/',
                 $html,
@@ -516,8 +516,8 @@ final class IpShowViewTest extends CIUnitTestCase
         $this->assertStringContainsString("btn.setAttribute('aria-busy', 'true')", $html);
         $this->assertStringContainsString('spinner-border spinner-border-sm', $html);
         $this->assertStringContainsString('Sprawdzam…', $html);
-        $this->assertSame(6, substr_count($html, 'mcsPrzyciskZajety(btn, true)'));
-        $this->assertSame(6, substr_count($html, 'mcsPrzyciskZajety(btn, false)'));
+        $this->assertSame(7, substr_count($html, 'mcsPrzyciskZajety(btn, true)'));
+        $this->assertSame(7, substr_count($html, 'mcsPrzyciskZajety(btn, false)'));
 
         // przyciski disabled (brak_klucza AbuseIPDB) mają title z wyjaśnieniem
         $this->assertMatchesRegularExpression(

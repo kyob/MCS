@@ -41,6 +41,11 @@ class PluginSeeder
             'opis'   => 'Enrichment DNSBL RATS-All (dyna/noptr/spam/auth). Wymaga mcs.spamrats.apiKey. Panel na /ip/{ip}; poza indeksem badge.',
         ],
         [
+            'zrodlo' => 'ripestat',
+            'nazwa'  => 'RIPEstat',
+            'opis'   => 'Enrichment stat.ripe.net (abuse contact, ASN, prefiks, geolokacja, RPKI) per IP. Darmowe API, bez klucza. Panel na /ip/{ip}; poza indeksem badge.',
+        ],
+        [
             'zrodlo' => 'dnsbl',
             'nazwa'  => 'DNSBL (AS)',
             'opis'   => 'Skan DNSBL własnych IP: codziennie LMS∩AS, raz/tydzień pełne AS. Listy i skan regulujesz w /admin/ustawienia/opcje (grupa DNSBL). UCEPROTECT+SpamCop+DroneBL (darmowe strefy). Incydenty + /dashboard/dnsbl + /ip/{ip}.',

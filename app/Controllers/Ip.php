@@ -8,6 +8,7 @@ use App\Libraries\Enrichment\GreynoiseSerwis;
 use App\Libraries\Enrichment\IsmaliciousClient;
 use App\Libraries\Enrichment\IsmaliciousSerwis;
 use App\Libraries\Enrichment\LmsMapowanieSerwis;
+use App\Libraries\Enrichment\RipestatSerwis;
 use App\Libraries\Enrichment\SpamratsClient;
 use App\Libraries\Enrichment\SpamratsSerwis;
 use App\Libraries\Enrichment\SpeedtestSerwis;
@@ -84,6 +85,7 @@ class Ip extends BaseController
             'ismalicious' => $ismTryb !== 'brak_klucza',
             'greynoise'   => $greynoiseTryb !== 'brak_klucza',
             'spamrats'    => $spamratsTryb !== 'brak_klucza',
+            'ripestat'    => true, // RIPEstat: darmowe API, bez klucza
             'speedtest'   => $speedtest->tryb() !== 'brak_konfiguracji',
         ];
 
@@ -125,6 +127,8 @@ class Ip extends BaseController
                     'spamratsTryb'         => $spamratsTryb,
                     'spamratsCache'        => null,
                     'spamratsKomunikat'    => $spamratsKomunikat,
+                    'ripestatTryb'         => 'api',
+                    'ripestatCache'        => null,
                     'dnsblTryb'            => $dnsblTryb,
                     'dnsblCache'           => null,
                     'dnsblKomunikat'       => $dnsblKomunikat,
@@ -159,6 +163,9 @@ class Ip extends BaseController
         $abuseCache    = $abuse->podgladCache($ip);
         $ismCache      = $ism->podgladCache($ip);
         $spamratsCache = $spamrats->podgladCache($ip);
+        $ripestat      = new RipestatSerwis();
+        $ripestatTryb  = $ripestat->tryb();
+        $ripestatCache = $ripestat->podgladCache($ip);
         $dnsblCache    = $dnsbl->podgladCache($ip);
         $greynoiseCache = null;
         try {
@@ -246,6 +253,8 @@ class Ip extends BaseController
             'spamratsTryb'         => $spamratsCache !== null ? 'cache' : $spamratsTryb,
             'spamratsCache'        => $spamratsCache,
             'spamratsKomunikat'    => $spamratsKomunikat,
+            'ripestatTryb'         => $ripestatCache !== null ? 'cache' : $ripestatTryb,
+            'ripestatCache'        => $ripestatCache,
             'dnsblTryb'            => $dnsblCache !== null ? 'cache' : $dnsblTryb,
             'dnsblCache'           => $dnsblCache,
             'dnsblKomunikat'       => $dnsblKomunikat,
@@ -311,6 +320,14 @@ class Ip extends BaseController
     public function greynoise(string $ip)
     {
         return $this->enrichment(GreynoiseSerwis::class, $ip, 'brak_klucza');
+    }
+
+    /**
+     * Enrichment RIPEstat (stat.ripe.net, bez klucza) pod sesją. Nie pisze do indeksu/badge.
+     */
+    public function ripestat(string $ip)
+    {
+        return $this->enrichment(RipestatSerwis::class, $ip, 'brak_zrodla');
     }
 
     /**

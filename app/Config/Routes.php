@@ -35,6 +35,7 @@ $routes->get('ip/(:segment)/enrichment/spamrats', 'Ip::spamrats/$1');
 $routes->get('ip/(:segment)/enrichment/dnsbl', 'Ip::dnsbl/$1');
 $routes->get('ip/(:segment)/enrichment/lms', 'Ip::lms/$1');
 $routes->get('ip/(:segment)/enrichment/greynoise', 'Ip::greynoise/$1');
+$routes->get('ip/(:segment)/enrichment/ripestat', 'Ip::ripestat/$1');
 // GET enrichment = tylko cache. Zapytanie do API (Sprawdź / force) tylko POST z CSRF.
 $routes->post('ip/(:segment)/enrichment/abuseipdb', 'Ip::abuseipdb/$1');
 $routes->post('ip/(:segment)/enrichment/ismalicious', 'Ip::ismalicious/$1');
@@ -42,6 +43,7 @@ $routes->post('ip/(:segment)/enrichment/spamrats', 'Ip::spamrats/$1');
 $routes->post('ip/(:segment)/enrichment/dnsbl', 'Ip::dnsbl/$1');
 $routes->post('ip/(:segment)/enrichment/lms', 'Ip::lms/$1');
 $routes->post('ip/(:segment)/enrichment/greynoise', 'Ip::greynoise/$1');
+$routes->post('ip/(:segment)/enrichment/ripestat', 'Ip::ripestat/$1');
 $routes->get('watchlista', 'Watchlista::index');
 $routes->post('watchlista/dodaj', 'Watchlista::dodaj');
 $routes->post('watchlista/usun', 'Watchlista::usun');

@@ -130,6 +130,9 @@ final class OpcjeMcs
 
         $d['mcs.spamrats.cacheTtl'] = $ttl('SpamRats', self::DOBA);
 
+        $d['mcs.ripestat.cacheTtl']    = $ttl('RIPEstat', self::DOBA);
+        $d['mcs.ripestat.httpTimeout'] = $http('RIPEstat', 10, null)['timeout'];
+
         $takNie = ['tak', 'nie'];
         $d['mcs.dnsbl.listaUceprotect'] = [
             'grupa' => 'DNSBL', 'etykieta' => 'Lista UCEPROTECT Level 1', 'typ' => 'enum', 'domyslna' => 'tak', 'opcje' => $takNie,

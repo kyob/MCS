@@ -13,7 +13,7 @@ $badgeWaga = static function (string $waga): string {
 };
 $asAsn = (int) ($asAsn ?? \App\Libraries\Siec\AsMatcher::asn());
 $wtyczki = array_merge(
-    ['lms' => true, 'abuseipdb' => true, 'ismalicious' => true, 'greynoise' => true, 'spamrats' => true, 'speedtest' => true],
+    ['lms' => true, 'abuseipdb' => true, 'ismalicious' => true, 'greynoise' => true, 'spamrats' => true, 'ripestat' => true, 'speedtest' => true],
     is_array($wtyczkiIp ?? null) ? $wtyczkiIp : [],
 );
 ?>
@@ -575,6 +575,64 @@ $wtyczki = array_merge(
 </div>
 <?php endif; ?>
 
+<?php if ($wtyczki['ripestat']): ?>
+<div class="card border-0 shadow-sm rounded-3 mb-4" id="panel-ripestat">
+    <div class="card-header bg-transparent border-0 pt-3 px-3 pb-0">
+        <h2 class="h5 mb-0">
+            <i class="bi bi-diagram-3 me-1 text-info" aria-hidden="true"></i>
+            RIPEstat (stat.ripe.net)
+        </h2>
+    </div>
+    <div class="card-body">
+
+        <div class="alert alert-danger border-0 rounded-3 py-2" id="ripestat-komunikat" role="alert" hidden></div>
+
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+            <button type="button" class="btn btn-primary" id="ripestat-sprawdz"
+                data-url="<?= site_url('ip/' . $ip . '/enrichment/ripestat') ?>" data-metoda="post">
+                Sprawdź RIPEstat
+            </button>
+            <button type="button" class="btn btn-outline-secondary" id="ripestat-force"
+                data-url="<?= site_url('ip/' . $ip . '/enrichment/ripestat') ?>" data-metoda="post" data-force="1">
+                Odśwież
+            </button>
+            <a class="btn btn-outline-secondary" href="https://stat.ripe.net/<?= rawurlencode((string) $ip) ?>"
+               target="_blank" rel="noopener noreferrer">
+                stat.ripe.net
+            </a>
+            <span class="small text-body-secondary" id="ripestat-status">
+                tryb: <?= esc((string) ($ripestatTryb ?? '—')) ?> · bez klucza API
+            </span>
+        </div>
+
+        <div id="ripestat-wynik" class="enrichment-wynik" aria-live="polite" <?= empty($ripestatCache) ? 'hidden' : '' ?>>
+            <?php $rs = is_array($ripestatCache ?? null) ? ($ripestatCache['dane'] ?? []) : []; ?>
+            <dl class="row mb-0 small">
+                <dt class="col-sm-3 col-md-2 text-body-secondary">ASN</dt>
+                <dd class="col-sm-9 col-md-10 font-monospace" id="rs-asn"><?= esc((string) ($rs['asn'] ?? '—')) ?></dd>
+                <dt class="col-sm-3 col-md-2 text-body-secondary">Prefiks</dt>
+                <dd class="col-sm-9 col-md-10 font-monospace" id="rs-prefix"><?= esc((string) ($rs['prefix'] ?? '—')) ?></dd>
+                <dt class="col-sm-3 col-md-2 text-body-secondary">Holder</dt>
+                <dd class="col-sm-9 col-md-10" id="rs-holder"><?= esc((string) ($rs['holder'] ?? '—')) ?></dd>
+                <dt class="col-sm-3 col-md-2 text-body-secondary">Abuse contact</dt>
+                <dd class="col-sm-9 col-md-10 font-monospace" id="rs-abuse"><?php
+                    $abuse = $rs['abuse_contacts'] ?? [];
+                    echo esc(is_array($abuse) && $abuse !== [] ? implode(', ', $abuse) : '—');
+                ?></dd>
+                <dt class="col-sm-3 col-md-2 text-body-secondary">Kraj / miasto</dt>
+                <dd class="col-sm-9 col-md-10" id="rs-geo"><?= esc(trim((string) ($rs['kraj'] ?? '') . ' ' . (string) ($rs['miasto'] ?? '')) ?: '—') ?></dd>
+                <dt class="col-sm-3 col-md-2 text-body-secondary">RPKI</dt>
+                <dd class="col-sm-9 col-md-10" id="rs-rpki"><?= esc((string) ($rs['rpki'] ?? '—')) ?></dd>
+                <dt class="col-sm-3 col-md-2 text-body-secondary">Sprawdzono</dt>
+                <dd class="col-sm-9 col-md-10" id="rs-checked"><?= esc(\App\Libraries\CzasUi::pokaz((string) (($ripestatCache['checked_at'] ?? '')) ?: '—', '—')) ?></dd>
+                <dt class="col-sm-3 col-md-2 text-body-secondary">Źródło danych</dt>
+                <dd class="col-sm-9 col-md-10" id="rs-zrodlo"><?= esc((string) (($ripestatCache['zrodlo_danych'] ?? '') !== '' ? $ripestatCache['zrodlo_danych'] : '—')) ?></dd>
+            </dl>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <div class="card border-0 shadow-sm rounded-3 mb-4" id="panel-dnsbl">
     <div class="card-header bg-transparent border-0 pt-3 px-3 pb-0">
         <h2 class="h5 mb-0">
@@ -1039,6 +1097,66 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
         var b = document.getElementById(id);
         if (b && !b.disabled) {
             b.addEventListener('click', function () { odpytajSr(b); });
+        }
+    });
+})();
+</script>
+
+<script>
+(function () {
+    function tekst(v) {
+        return (v === null || v === undefined || v === '') ? '—' : String(v);
+    }
+    function pokazRs(dane) {
+        var box = document.getElementById('ripestat-wynik');
+        if (!box) return;
+        box.hidden = false;
+        var w = (dane.wynik || {}).dane || {};
+        document.getElementById('rs-asn').textContent = tekst(w.asn);
+        document.getElementById('rs-prefix').textContent = tekst(w.prefix);
+        document.getElementById('rs-holder').textContent = tekst(w.holder);
+        var abuse = Array.isArray(w.abuse_contacts) && w.abuse_contacts.length ? w.abuse_contacts.join(', ') : '—';
+        document.getElementById('rs-abuse').textContent = abuse;
+        var geo = [w.kraj, w.miasto].filter(function (x) { return x; }).join(' ');
+        document.getElementById('rs-geo').textContent = geo !== '' ? geo : '—';
+        document.getElementById('rs-rpki').textContent = tekst(w.rpki);
+        document.getElementById('rs-checked').textContent = tekst((dane.wynik || {}).checked_at);
+        document.getElementById('rs-zrodlo').textContent = tekst((dane.wynik || {}).zrodlo_danych);
+        var st = document.getElementById('ripestat-status');
+        if (st) {
+            st.textContent = 'tryb: ' + tekst(dane.tryb) + (dane.z_cache ? ' (z pamięci podręcznej)' : '') + ' · bez klucza API';
+        }
+    }
+    function pokazRsBlad(msg) {
+        var el = document.getElementById('ripestat-komunikat');
+        if (!el) return;
+        el.hidden = false;
+        el.textContent = msg || 'Błąd enrichment RIPEstat.';
+    }
+    function odpytajRs(btn) {
+        var url = btn.getAttribute('data-url');
+        if (!url) return;
+        btn.disabled = true;
+        window.mcsPrzyciskZajety(btn, true);
+        window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", true);
+        window.mcsZapytaj(btn, url)
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (x) {
+                if (!x.j || !x.j.ok) {
+                    pokazRsBlad((x.j && x.j.blad) ? x.j.blad : 'Błąd enrichment RIPEstat.');
+                    return;
+                }
+                var el = document.getElementById('ripestat-komunikat');
+                if (el) { el.hidden = true; el.textContent = ''; }
+                pokazRs(x.j);
+            })
+            .catch(function () { pokazRsBlad('Nie udało się połączyć z MCS.'); })
+            .finally(function () { btn.disabled = false; window.mcsPrzyciskZajety(btn, false); window.mcsLadowanieBox(btn.id.replace(/-sprawdz$|-force$/, "") + "-wynik", false); });
+    }
+    ['ripestat-sprawdz', 'ripestat-force'].forEach(function (id) {
+        var b = document.getElementById(id);
+        if (b && !b.disabled) {
+            b.addEventListener('click', function () { odpytajRs(b); });
         }
     });
 })();
