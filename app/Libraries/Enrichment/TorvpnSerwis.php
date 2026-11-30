@@ -80,7 +80,7 @@ class TorvpnSerwis extends EnrichmentSerwisBaza
     {
         // host(ip::inet) <<= cidr — GIN index na cidr; bezpośrednie ip = wpis.ip
         $wiersze = $this->db->query(
-            'SELECT zrodlo, kategoria, cidr, ip AS wpis_ip, nazwa FROM mcs_torvpn_wpisy WHERE host(?::inet) <<= cidr OR ip = ?::inet ORDER BY kategoria LIMIT 20',
+            'SELECT zrodlo, kategoria, cidr, ip AS wpis_ip, nazwa FROM mcs_torvpn_wpisy WHERE host(?::inet)::inet <<= cidr OR ip = ?::inet ORDER BY kategoria LIMIT 20',
             [$ip, $ip],
         )->getResultArray();
 
