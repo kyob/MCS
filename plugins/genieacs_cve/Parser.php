@@ -59,29 +59,24 @@ final class Parser
     }
 
     /**
-     * Pierwszy ExternalIPAddress z WANDevice.*.WANConnectionDevice.*.WAN{IP,PPP}Connection.*.
+     * Pierwszy ExternalIPAddress znaleziony rekurencyjnie w WANDevice (dowolna głębokość).
      */
-    private function pierwszyExternalIp(mixed $wanDevice): ?string
+    private function pierwszyExternalIp(mixed $node): ?string
     {
-        if (! is_array($wanDevice)) {
+        if (! is_array($node)) {
             return null;
         }
-        foreach ($wanDevice as $wan) {
-            if (! is_array($wan)) {
-                continue;
+        if (array_key_exists('ExternalIPAddress', $node)) {
+            $ip = $this->val($node['ExternalIPAddress']);
+            if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                return $ip;
             }
-            foreach ($wan['WANConnectionDevice'] ?? [] as $wcd) {
-                if (! is_array($wcd)) {
-                    continue;
-                }
-                foreach ($wcd as $conn) {
-                    if (! is_array($conn)) {
-                        continue;
-                    }
-                    $ip = $this->val($conn['ExternalIPAddress'] ?? null);
-                    if (filter_var($ip, FILTER_VALIDATE_IP)) {
-                        return $ip;
-                    }
+        }
+        foreach ($node as $v) {
+            if (is_array($v)) {
+                $ip = $this->pierwszyExternalIp($v);
+                if ($ip !== null) {
+                    return $ip;
                 }
             }
         }
