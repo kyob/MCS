@@ -34,6 +34,7 @@ Każde źródło to katalog `plugins/{zrodlo}/` (kontrakt: [plugins/README.md](p
 | `blocklist_de` | blocklist.de — ataki z ostatnich 48 h (ssh, mail, bruteforce, bots, strongips) | tak |
 | `urlhaus` | URLhaus abuse.ch — recent CSV (adresy malware) | tylko gdy host = adres IP |
 | `threatfox` | ThreatFox abuse.ch — IOC `ip` / `ip:port`, wymaga Auth-Key | tak (trafienia) |
+| `botnet_cl` | botnet.cl — publiczne obserwacje ataków dla ASN (`/asn/{ASN}`) | tak (prefiksy nachodzące na AS) |
 | `spamhaus` | lokalne dopasowanie DROP / DROPv6 / ASN-DROP do prefiksów AS | tak |
 | `dnsbl` | skaner DNSBL własnych adresów IP (z panelu lub cron) | tak |
 | `greynoise` | GreyNoise Community API — enrichment IP | tylko enrichment |
