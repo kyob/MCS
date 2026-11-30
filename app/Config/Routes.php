@@ -19,6 +19,7 @@ $routes->get('dashboard/threatfox', 'Dashboard::threatfox');
 $routes->get('dashboard/genieacs', 'Dashboard::genieacs');
 $routes->get('dashboard/ioda', 'Dashboard::ioda');
 $routes->get('dashboard/rpki', 'Dashboard::rpki');
+$routes->get('dashboard/ptr', 'Dashboard::ptr');
 $routes->get('dashboard/eksport.csv', 'Dashboard::eksportCsv');
 $routes->get('szukaj', 'Dashboard::szukaj');
 

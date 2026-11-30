@@ -603,6 +603,35 @@ class Dashboard extends BaseController
         ]));
     }
 
+    public function ptr()
+    {
+        $blad = null;
+        $ipy = [];
+        $stan = null;
+        $historia = [];
+        try {
+            $db = db_connect();
+            $ipy = $db->table('mcs_ptr_ip')
+                ->orderBy("CASE status WHEN 'mismatch' THEN 0 WHEN 'brak_ptr' THEN 1 ELSE 2 END")
+                ->orderBy('ip')
+                ->get()->getResultArray();
+            $stan = $db->table('mcs_ptr_stan')->where('id', 1)->get()->getRowArray() ?: null;
+            $historia = $db->table('mcs_ptr_historia')
+                ->orderBy('started_at', 'DESC')
+                ->limit(50)
+                ->get()->getResultArray();
+        } catch (\Throwable $e) {
+            $blad = 'Nie udało się odczytać danych PTR (czy migracje są uruchomione?).';
+        }
+
+        return view('dashboard/ptr', $this->daneWidoku('ptr_check', [
+            'blad'      => $blad,
+            'ipy'       => $ipy,
+            'stan'      => $stan,
+            'historia'  => $historia,
+        ]));
+    }
+
     public function threatfox()
     {
         $blad = null;
@@ -997,6 +1026,7 @@ class Dashboard extends BaseController
             'genieacs'          => 'GenieACS CVE — MCS',
             'ioda'              => 'IODA outage — MCS',
             'rpki'              => 'RPKI/ROA — MCS',
+            'ptr_check'         => 'PTR/reverse DNS — MCS',
             default             => 'Przegląd — MCS',
         };
 

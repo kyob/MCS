@@ -56,6 +56,11 @@ class PluginSeeder
             'opis'   => 'Walidacja ROA (RIPEstat/routinator) + widoczność RIS dla prefiksów własnego AS, raz na 1 h. RPKI invalid / brak ogłoszenia / niska widoczność → incydenty + /dashboard/rpki. Bez klucza.',
         ],
         [
+            'zrodlo' => 'ptr_check',
+            'nazwa'  => 'PTR/reverse DNS',
+            'opis'   => 'Walidacja PTR dla własnych IP klientów: reverse + forward PTR→IP, raz na 6 h. brak PTR / mismatch → incydenty + /dashboard/ptr. Bez klucza (czyste DNS).',
+        ],
+        [
             'zrodlo' => 'ioda',
             'nazwa'  => 'IODA outage',
             'opis'   => 'IODA (Georgia Tech): outage\'y internetu dla własnego ASN i kraju (BGP, active probing, IBR). Darmowe API v2, bez klucza, raz na 1 h. Aktywne outage\'y → incydenty + /dashboard/ioda.',

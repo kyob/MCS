@@ -1,0 +1,319 @@
+<?php
+
+namespace McsPluginy\ptr_check;
+
+use App\Libraries\BladUi;
+use App\Libraries\IncydentZapis;
+use App\Libraries\Siec\AsMatcher;
+use App\Libraries\Siec\PtrResolver;
+use App\Libraries\ZapisBatch;
+use CodeIgniter\Database\BaseConnection;
+use Config\Database;
+
+/**
+ * Przebieg pluginu ptr_check: raz na 6 h walidacja PTR dla własnych adresów IP klientów
+ * (mcs_enrichment_lms, IPv4, opcjonalnie tylko własne AS).
+ *
+ * Dla każdego IP: reverse (PTR), potem forward PTR → IP i porównanie z oryginałem.
+ * Status: ok | brak_ptr (brak rekordu PTR) | mismatch (forward nie wraca na IP).
+ * Problemy → incydenty (zrodlo=ptr_check).
+ */
+class Serwis
+{
+    public const ZRODLO = 'ptr_check';
+
+    private const MIN_ODSTEP_S = 21600; // 6 h
+    private const MAX_BACKOFF_S = 86400;
+
+    private BaseConnection $db;
+    private IncydentZapis $zapis;
+    private AsMatcher $asMatcher;
+    private PtrResolver $ptrResolver;
+
+    /** @var callable(): int */
+    private $zegar;
+
+    /** @var callable(): list<string> */
+    private $zbierzIp;
+
+    /** @var callable(string): string */
+    private $ptrLookup;
+
+    /** @var callable(string): string */
+    private $forwardLookup;
+
+    /**
+     * @param (callable(): list<string>)|null   $zbierzIp
+     * @param (callable(string): string)|null   $ptrLookup     zwraca PTR albo '' gdy brak
+     * @param (callable(string): string)|null   $forwardLookup zwraca IP albo '' gdy brak
+     */
+    public function __construct(
+        ?BaseConnection $db = null,
+        ?IncydentZapis $zapis = null,
+        ?AsMatcher $asMatcher = null,
+        ?PtrResolver $ptrResolver = null,
+        ?callable $zegar = null,
+        ?callable $zbierzIp = null,
+        ?callable $ptrLookup = null,
+        ?callable $forwardLookup = null,
+    ) {
+        $this->db           = $db ?? Database::connect();
+        $this->zapis        = $zapis ?? new IncydentZapis($this->db);
+        $this->asMatcher    = $asMatcher ?? new AsMatcher();
+        $this->ptrResolver  = $ptrResolver ?? new PtrResolver();
+        $this->zegar        = $zegar ?? static fn (): int => time();
+        $this->zbierzIp     = $zbierzIp ?? fn (): array => $this->ipZKlientow();
+        $this->ptrLookup    = $ptrLookup ?? fn (string $ip): string => (string) ($this->ptrResolver->lookup($ip) ?? '');
+        $this->forwardLookup = $forwardLookup ?? static fn (string $ptr): string => self::dnsForward($ptr);
+    }
+
+    /**
+     * @return array{status: string, msg: string, sprawdzone?: int, problemy?: int, incydenty?: int}
+     */
+    public function uruchom(): array
+    {
+        $teraz = ($this->zegar)();
+        $stan  = $this->stan();
+
+        $nastepne = self::ts($stan['nastepne_po'] ?? null);
+        $proba    = self::ts($stan['ostatnia_proba_at'] ?? null);
+        if ($proba !== null && $teraz - $proba < self::MIN_ODSTEP_S) {
+            return ['status' => 'pominieto', 'msg' => 'pominięto (harmonogram, raz na 6 h)'];
+        }
+        if ($nastepne !== null && $teraz < $nastepne) {
+            return ['status' => 'pominieto', 'msg' => 'pominięto (backoff po błędzie)'];
+        }
+
+        $this->zapiszStan(['ostatnia_proba_at' => self::fmt($teraz)]);
+
+        try {
+            $ips = array_values(array_filter(array_map('trim', ($this->zbierzIp)())));
+            if ($ips === []) {
+                throw new \RuntimeException('ptr_check: brak adresów IP klientów (mcs_enrichment_lms puste?)');
+            }
+
+            $problemy  = 0;
+            $wiersze   = [];
+            foreach ($ips as $ip) {
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+                    continue;
+                }
+                $wiersze[] = $this->sprawdzIp($ip, $teraz);
+            }
+            foreach ($wiersze as $w) {
+                if ($w['status'] === 'brak_ptr' || $w['status'] === 'mismatch') {
+                    $problemy++;
+                }
+            }
+
+            $incydenty = $this->zapiszIp($teraz, $wiersze);
+
+            $msg = sprintf(
+                'PTR %s: sprawdzone=%d, problemy=%d (brak PTR / mismatch), incydenty=%d',
+                $problemy > 0 ? 'PROBLEM' : 'OK',
+                count($wiersze),
+                $problemy,
+                $incydenty,
+            );
+
+            $this->zapiszStan([
+                'ostatnie_ok_at' => self::fmt($teraz),
+                'nastepne_po'    => self::fmt($teraz + self::MIN_ODSTEP_S),
+                'bledy_z_rzedu'  => 0,
+                'wynik'          => $problemy > 0 ? 'trafienie' : 'czysto',
+                'wynik_at'       => self::fmt($teraz),
+                'problemy'       => $problemy,
+                'sprawdzone'     => count($wiersze),
+            ]);
+            $this->historia($teraz, 'ok', count($wiersze), $problemy, null);
+
+            return ['status' => 'ok', 'msg' => $msg, 'sprawdzone' => count($wiersze), 'problemy' => $problemy, 'incydenty' => $incydenty];
+        } catch (\Throwable $e) {
+            $bladUi = BladUi::komunikat($e, 'ptr_check pobieranie');
+            $bledy  = (int) ($stan['bledy_z_rzedu'] ?? 0) + 1;
+            $po     = $teraz + min(self::MAX_BACKOFF_S, self::MIN_ODSTEP_S * (2 ** min(10, $bledy - 1)));
+            $this->zapiszStan([
+                'bledy_z_rzedu'   => $bledy,
+                'ostatni_blad'    => mb_substr($bladUi, 0, 1000),
+                'ostatni_blad_at' => self::fmt($teraz),
+                'nastepne_po'     => self::fmt($po),
+            ]);
+            $this->historia($teraz, 'blad', null, null, $bladUi);
+
+            return ['status' => 'blad', 'msg' => $bladUi . ' — wynik bez zmian, ponowna próba po ' . gmdate('Y-m-d H:i', $po) . ' UTC'];
+        }
+    }
+
+    /**
+     * Sprawdzenie jednego IP: PTR + forward. Zwraca wiersz do zapisu.
+     *
+     * @return array{ip: string, ptr: ?string, forward_ip: ?string, status: string, problem_opis: string, waga: string, kategoria: string, sprawdzone_at: string}
+     */
+    public function sprawdzIp(string $ip, int $teraz): array
+    {
+        $ptr = trim(($this->ptrLookup)($ip));
+        if ($ptr === '' || $ptr === $ip) {
+            return [
+                'ip' => $ip, 'ptr' => null, 'forward_ip' => null,
+                'status' => 'brak_ptr', 'problem_opis' => 'brak rekordu PTR',
+                'waga' => 'medium', 'kategoria' => 'dns', 'sprawdzone_at' => self::fmt($teraz),
+            ];
+        }
+        $forward = trim(($this->forwardLookup)($ptr));
+        if ($forward === '' || ! filter_var($forward, FILTER_VALIDATE_IP)) {
+            return [
+                'ip' => $ip, 'ptr' => $ptr, 'forward_ip' => null,
+                'status' => 'mismatch', 'problem_opis' => 'PTR ' . $ptr . ' nie rozwiązuje (forward pusty)',
+                'waga' => 'high', 'kategoria' => 'dns', 'sprawdzone_at' => self::fmt($teraz),
+            ];
+        }
+        if (strcasecmp($forward, $ip) !== 0) {
+            return [
+                'ip' => $ip, 'ptr' => $ptr, 'forward_ip' => $forward,
+                'status' => 'mismatch', 'problem_opis' => 'PTR ' . $ptr . ' wraca na ' . $forward . ', nie na ' . $ip,
+                'waga' => 'high', 'kategoria' => 'dns', 'sprawdzone_at' => self::fmt($teraz),
+            ];
+        }
+
+        return [
+            'ip' => $ip, 'ptr' => $ptr, 'forward_ip' => $forward,
+            'status' => 'ok', 'problem_opis' => '',
+            'waga' => '', 'kategoria' => '', 'sprawdzone_at' => self::fmt($teraz),
+        ];
+    }
+
+    /**
+     * Upsert per IP + incydenty dla problemów. Zwraca liczbę nowych incydentów.
+     *
+     * @param list<array<string, mixed>> $wiersze
+     */
+    private function zapiszIp(int $teraz, array $wiersze): int
+    {
+        $daneIncydenty = [];
+        foreach ($wiersze as $w) {
+            $istnieje = $this->db->table('mcs_ptr_ip')->where('ip', $w['ip'])->get()->getRowArray();
+            $dane = [
+                'ptr'           => $w['ptr'],
+                'forward_ip'    => $w['forward_ip'],
+                'status'        => $w['status'],
+                'problem_opis'  => $w['problem_opis'],
+                'sprawdzone_at' => $w['sprawdzone_at'],
+            ];
+            if ($istnieje === null) {
+                $this->db->table('mcs_ptr_ip')->insert($dane + ['ip' => $w['ip']]);
+            } else {
+                $this->db->table('mcs_ptr_ip')->where('id', (int) $istnieje['id'])->update($dane);
+            }
+            if ($w['status'] === 'brak_ptr' || $w['status'] === 'mismatch') {
+                $daneIncydenty[] = [
+                    'zrodlo'           => self::ZRODLO,
+                    'klucz_dedupu'     => self::ZRODLO . '|' . $w['ip'] . '|' . $w['status'],
+                    'podmiot_typ'      => 'ip',
+                    'podmiot'          => $w['ip'],
+                    'zaobserwowano_at' => self::fmt($teraz),
+                    'waga'             => $w['waga'],
+                    'wersja_wagi'      => 'v1',
+                    'kategoria'        => $w['kategoria'],
+                    'tytul'            => mb_substr('PTR ' . $w['status'] . ': ' . $w['ip'] . ($w['problem_opis'] !== '' ? ' — ' . $w['problem_opis'] : ''), 0, 255),
+                    'payload'          => ['ip' => $w['ip'], 'ptr' => $w['ptr'], 'forward_ip' => $w['forward_ip'], 'status' => $w['status']],
+                ];
+            }
+        }
+
+        if ($daneIncydenty === []) {
+            return 0;
+        }
+
+        $wyniki = $this->zapis->zapiszWiele($daneIncydenty);
+
+        $mapa = [];
+        $i    = 0;
+        foreach ($wiersze as $w) {
+            if ($w['status'] !== 'brak_ptr' && $w['status'] !== 'mismatch') {
+                continue;
+            }
+            $wiersz = $this->db->table('mcs_ptr_ip')->where('ip', $w['ip'])->get()->getRowArray();
+            if (is_array($wiersz)) {
+                $mapa[(int) $wiersz['id']] = $wyniki[$i]['incydent_id'];
+            }
+            $i++;
+        }
+        foreach (array_chunk($mapa, 500, true) as $paczka) {
+            ZapisBatch::updateCaseWhereIn($this->db, 'mcs_ptr_ip', 'incydent_id', 'id', $paczka);
+        }
+
+        return count($wyniki);
+    }
+
+    /**
+     * Własne adresy IP klientów (IPv4) z enrichmentu LMS, opcjonalnie tylko własne AS.
+     *
+     * @return list<string>
+     */
+    private function ipZKlientow(): array
+    {
+        $rows = $this->db->table('mcs_enrichment_lms')->select('ip')->get()->getResultArray();
+        $out  = [];
+        foreach ($rows as $row) {
+            $ip = trim((string) ($row['ip'] ?? ''));
+            if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+                continue;
+            }
+            if ($this->asMatcher->jestWlaczone() && ! $this->asMatcher->czyNaszeIp($ip)) {
+                continue;
+            }
+            $out[$ip] = $ip;
+        }
+
+        return array_values($out);
+    }
+
+    /** @return array<string, mixed> */
+    public function stan(): array
+    {
+        $w = $this->db->table('mcs_ptr_stan')->where('id', 1)->get()->getRowArray();
+
+        return is_array($w) ? $w : [];
+    }
+
+    /** @param array<string, mixed> $dane */
+    private function zapiszStan(array $dane): void
+    {
+        $this->db->table('mcs_ptr_stan')->where('id', 1)->update($dane);
+    }
+
+    private function historia(int $teraz, string $status, ?int $sprawdzone, ?int $problemy, ?string $blad): void
+    {
+        $this->db->table('mcs_ptr_historia')->insert([
+            'started_at' => self::fmt($teraz),
+            'zakonczono' => self::fmt($teraz),
+            'status'     => $status,
+            'sprawdzone' => $sprawdzone ?? 0,
+            'problemy'   => $problemy ?? 0,
+            'blad'       => $blad !== null ? mb_substr($blad, 0, 2000) : null,
+        ]);
+    }
+
+    private static function dnsForward(string $ptr): string
+    {
+        $ip = @gethostbyname($ptr);
+
+        return is_string($ip) ? $ip : '';
+    }
+
+    public static function fmt(int $ts): string
+    {
+        return gmdate('Y-m-d H:i:sP', $ts);
+    }
+
+    public static function ts(mixed $v): ?int
+    {
+        if (is_string($v) && $v !== '') {
+            $t = strtotime($v);
+
+            return $t === false ? null : $t;
+        }
+
+        return null;
+    }
+}

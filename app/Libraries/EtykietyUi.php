@@ -29,6 +29,7 @@ class EtykietyUi
         'botnet_cl'          => 'botnet.cl',
         'ioda'               => 'IODA outage',
         'rpki'               => 'RPKI/ROA',
+        'ptr_check'          => 'PTR/reverse DNS',
         'torvpn'             => 'Tor/VPN listy',
     ];
 

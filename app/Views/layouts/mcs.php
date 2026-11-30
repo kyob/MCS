@@ -108,6 +108,12 @@ $wtyczkiMenu = $wtyczkiMenu
                                href="<?= site_url('dashboard/rpki') ?>">RPKI/ROA</a>
                         </li>
                         <?php endif; ?>
+                        <?php if (! empty($wtyczkiMenu['ptr_check'])): ?>
+                        <li>
+                            <a class="dropdown-item<?= $nav === 'ptr_check' ? ' active' : '' ?>"
+                               href="<?= site_url('dashboard/ptr') ?>">PTR/reverse DNS</a>
+                        </li>
+                        <?php endif; ?>
                     </ul>
                 </li>
                 <li class="nav-item">

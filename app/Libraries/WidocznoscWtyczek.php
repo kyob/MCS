@@ -23,6 +23,7 @@ final class WidocznoscWtyczek
             'genieacs_cve' => self::bezpiecznie(static fn (): bool => trim(OpcjeMcs::tekst('mcs.genieacs.nbi'), " \t\n\r\0\x0B'\"") !== ''),
             'ioda' => true, // IODA: darmowe API, bez klucza
             'rpki' => true, // RPKI: RIPEstat bez klucza
+            'ptr_check' => true, // PTR: czyste DNS, bez klucza
         ];
     }
 
