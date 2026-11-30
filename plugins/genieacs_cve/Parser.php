@@ -99,16 +99,11 @@ final class Parser
      */
     public function dopasujCve(array $cpe, array $kevEpss, float $minEpss, bool $kevOnly): array
     {
-        $haystack = mb_strtolower(trim($cpe['producent'] . ' ' . $cpe['model'] . ' ' . $cpe['firmware']));
-        if ($haystack === '') {
-            return [];
-        }
-        // Tokeny z nazwy producenta/modelu (min. 4 znaki, bez cyfr samych).
-        $tokeny = preg_split('/[^a-z]+/', mb_strtolower($cpe['producent'] . ' ' . $cpe['model']), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $tokeny = array_values(array_filter($tokeny, fn ($t) => mb_strlen($t) >= 4));
-        if ($tokeny === []) {
-            return [];
-        }
+        // Tokeny z modelu (konkretny model > klasa typu „Router”/„Device”).
+        $modelGeneryczny = ['router', 'device', 'cpe', 'gateway', 'modem', 'ont', 'adapter', 'switch'];
+        $tokenyModelu = preg_split('/[^a-z0-9]+/', mb_strtolower($cpe['model']), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $tokenyModelu = array_values(array_filter($tokenyModelu, fn ($t) => mb_strlen($t) >= 4 && ! in_array($t, $modelGeneryczny, true)));
+        $tokenProducenta = mb_strtolower(trim($cpe['producent']));
 
         $wynik = [];
         foreach ($kevEpss as $wiersz) {
@@ -122,12 +117,28 @@ final class Parser
             if ($opis === '') {
                 continue;
             }
-            foreach ($tokeny as $t) {
+            if ($tokenyModelu === []) {
+                // Model generyczny (np. tylko „Router”/„Device”) — brak trafień: samo „D-Link” łapałoby
+                // wszystkie CVE producenta (false positive, np. DSL-2750B dla każdego D-Linka).
+                continue;
+            }
+            // Konkretny model: CVE musi zawierać token modelu (np. „EC225-G5” → „ec225”, „g5”).
+            $traf = false;
+            foreach ($tokenyModelu as $t) {
                 if (str_contains($opis, $t)) {
-                    $wynik[] = ['cve' => $wiersz['cve'], 'kev' => $wiersz['kev'], 'epss_score' => $wiersz['epss_score']];
+                    $traf = true;
                     break;
                 }
             }
+            if (! $traf) {
+                continue;
+            }
+            // Opcjonalny producent jako drugi sygnał, gdy model pasuje.
+            if ($tokenProducenta !== '' && ! str_contains($opis, $tokenProducenta)
+                && ! str_contains($opis, str_replace(' ', '', $tokenProducenta))) {
+                continue;
+            }
+            $wynik[] = ['cve' => $wiersz['cve'], 'kev' => $wiersz['kev'], 'epss_score' => $wiersz['epss_score']];
         }
 
         return $wynik;
