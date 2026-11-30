@@ -97,7 +97,7 @@ class RipestatClient
         $net = $dane['network-info'] ?? [];
         $asns = $net['asns'] ?? [];
         // whois: records[0] = lista obiektów {key, value}.
-        $whois = $dane['whois']['records'][0][0] ?? [];
+        $whois = $dane['whois']['records'][0] ?? [];
         $kraj = $netname = $descr = $org = null;
         foreach ($whois as $pole) {
             if (! is_array($pole)) {
