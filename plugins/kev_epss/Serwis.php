@@ -84,7 +84,7 @@ final class Serwis
 
             return [
                 'status' => 'ok',
-                'msg'    => "KEV: {$nKev} CVE, EPSS: {$nEpss} CVE",
+                'msg'    => "kev={$nKev}, epss={$nEpss}",
                 'kev'    => $nKev,
                 'epss'   => $nEpss,
             ];

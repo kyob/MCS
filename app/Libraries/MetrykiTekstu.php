@@ -35,6 +35,11 @@ final class MetrykiTekstu
         'orgs'            => 'Organizacje',
         'subnets'         => 'Podsieci',
         'skany'           => 'Skany',
+        'kev'             => 'KEV (CVE)',
+        'epss'            => 'EPSS (CVE)',
+        'urzadzenia'      => 'Urządzenia',
+        'urządzenia'      => 'Urządzenia',
+        'cpe'             => 'CPE',
     ];
 
     /**

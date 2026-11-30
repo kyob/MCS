@@ -171,7 +171,7 @@ final class Serwis
 
             return [
                 'status'     => 'ok',
-                'msg'        => "urządzeń: {$liczbaUrzadzen}, trafień: {$liczbaTrafien}, incydentów: " . count($incydenty),
+                'msg'        => "urzadzenia={$liczbaUrzadzen}, trafienia={$liczbaTrafien}, incydenty=" . count($incydenty),
                 'urzadzenia' => $liczbaUrzadzen,
                 'trafienia'  => $liczbaTrafien,
             ];
