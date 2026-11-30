@@ -9,10 +9,11 @@ $blad     = $blad ?? null;
 $fmtCzas  = static fn ($v): string => esc(\App\Libraries\CzasUi::wTekscie((string) $v));
 $statusBadge = static function (string $s): string {
     return match ($s) {
-        'ok'        => 'text-bg-success',
-        'brak_ptr'  => 'text-bg-warning',
-        'mismatch'  => 'text-bg-danger',
-        default     => 'text-bg-secondary',
+        'ok'         => 'text-bg-success',
+        'brak_ptr'   => 'text-bg-warning',
+        'mismatch'   => 'text-bg-danger',
+        'bez_forward' => 'text-bg-secondary',
+        default      => 'text-bg-secondary',
     };
 };
 ?>
@@ -53,6 +54,7 @@ $statusBadge = static function (string $s): string {
                     <?php foreach ($ipy as $r): ?>
                     <?php $st = (string) ($r['status'] ?? ''); ?>
                     <tr class="<?= $st === 'mismatch' ? 'table-danger' : ($st === 'brak_ptr' ? 'table-warning' : '') ?>">
+                        <?php // bez_forward: szare, bez incydentu ?>
                         <td class="font-monospace"><a href="<?= site_url('ip/' . rawurlencode((string) $r['ip'])) ?>"><?= esc((string) $r['ip']) ?></a></td>
                         <td><span class="badge <?= $statusBadge($st) ?>"><?= esc($st !== '' ? $st : '—') ?></span></td>
                         <td class="font-monospace"><?= esc((string) ($r['ptr'] ?? '—')) ?></td>

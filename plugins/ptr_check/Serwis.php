@@ -105,6 +105,7 @@ class Serwis
                     $problemy++;
                 }
             }
+            // bez_forward (PTR bez A) liczy się tylko w statystyce, bez incydentu.
 
             $incydenty = $this->zapiszIp($teraz, $wiersze);
 
@@ -161,10 +162,11 @@ class Serwis
         }
         $forward = trim(($this->forwardLookup)($ptr));
         if ($forward === '' || ! filter_var($forward, FILTER_VALIDATE_IP)) {
+            // PTR wskazuje na nazwę bez rekordu A — typowy stan u małego ISP, nie incydent.
             return [
                 'ip' => $ip, 'ptr' => $ptr, 'forward_ip' => null,
-                'status' => 'mismatch', 'problem_opis' => 'PTR ' . $ptr . ' nie rozwiązuje (forward pusty)',
-                'waga' => 'high', 'kategoria' => 'dns', 'sprawdzone_at' => self::fmt($teraz),
+                'status' => 'bez_forward', 'problem_opis' => 'PTR ' . $ptr . ' nie ma rekordu A (forward pusty)',
+                'waga' => '', 'kategoria' => '', 'sprawdzone_at' => self::fmt($teraz),
             ];
         }
         if (strcasecmp($forward, $ip) !== 0) {

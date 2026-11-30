@@ -60,7 +60,7 @@ final class PtrCheckTest extends CIUnitTestCase
         $this->assertStringContainsString('91.231.80.99', $w['problem_opis']);
     }
 
-    public function testMismatchGdyForwardPusty(): void
+    public function testBezForwardGdyPtrNieMaRekorduA(): void
     {
         $s = $this->serwis(
             ['91.231.80.10' => 'martwy.example.pl'],
@@ -68,7 +68,8 @@ final class PtrCheckTest extends CIUnitTestCase
         );
         $w = $s->sprawdzIp('91.231.80.10', time());
 
-        $this->assertSame('mismatch', $w['status']);
+        $this->assertSame('bez_forward', $w['status']);
+        $this->assertSame('', $w['waga']);
         $this->assertNull($w['forward_ip']);
     }
 }

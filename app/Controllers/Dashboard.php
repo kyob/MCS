@@ -612,7 +612,7 @@ class Dashboard extends BaseController
         try {
             $db = db_connect();
             $ipy = $db->table('mcs_ptr_ip')
-                ->orderBy("CASE status WHEN 'mismatch' THEN 0 WHEN 'brak_ptr' THEN 1 ELSE 2 END")
+                ->orderBy("CASE status WHEN 'mismatch' THEN 0 WHEN 'brak_ptr' THEN 1 WHEN 'bez_forward' THEN 2 ELSE 3 END")
                 ->orderBy('ip')
                 ->get()->getResultArray();
             $stan = $db->table('mcs_ptr_stan')->where('id', 1)->get()->getRowArray() ?: null;
