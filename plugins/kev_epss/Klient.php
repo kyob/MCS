@@ -65,48 +65,54 @@ final class Klient
             return ['ok' => true, 'body' => $r['body'], 'blad' => ''];
         }
 
-        // Podążaj za przekierowaniami (max 3) — EPSS/KEV mogą zmienić host.
-        $current = $url;
-        for ($i = 0; $i < 3; $i++) {
-            $ctx = stream_context_create([
-                'http' => [
-                    'method'        => 'GET',
-                    'timeout'       => $this->timeout,
-                    'user_agent'    => self::USER_AGENT,
-                    'ignore_errors' => true,
-                    'follow_location' => 0,
-                ],
-                'ssl' => [
-                    'verify_peer'      => true,
-                    'verify_peer_name' => true,
-                ],
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS      => 5,
+                CURLOPT_TIMEOUT        => $this->timeout,
+                CURLOPT_CONNECTTIMEOUT => min(15, $this->timeout),
+                CURLOPT_USERAGENT      => self::USER_AGENT,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
             ]);
-            $body    = @file_get_contents($current, false, $ctx);
-            $httpRaw = $http_response_header[0] ?? '';
+            $body = curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $err  = curl_error($ch);
+            curl_close($ch);
             if ($body === false) {
-                return ['ok' => false, 'body' => '', 'blad' => 'błąd pobierania: ' . $httpRaw];
+                return ['ok' => false, 'body' => '', 'blad' => 'cURL: ' . $err];
             }
-            if (preg_match('/\s(3\d\d)\s/', $httpRaw, $m)) {
-                $location = '';
-                foreach ($http_response_header as $h) {
-                    if (stripos($h, 'location:') === 0) {
-                        $location = trim(substr($h, 9));
-                        break;
-                    }
-                }
-                if ($location === '') {
-                    return ['ok' => false, 'body' => '', 'blad' => 'przekierowanie bez Location: ' . $httpRaw];
-                }
-                $current = str_starts_with($location, 'http') ? $location : (parse_url($current, PHP_URL_SCHEME) . '://' . parse_url($current, PHP_URL_HOST) . $location);
-                continue;
-            }
-            if (! str_contains($httpRaw, ' 200 ')) {
-                return ['ok' => false, 'body' => '', 'blad' => 'HTTP: ' . $httpRaw];
+            if ($code !== 200) {
+                return ['ok' => false, 'body' => '', 'blad' => 'HTTP ' . $code];
             }
 
-            return ['ok' => true, 'body' => $body, 'blad' => ''];
+            return ['ok' => true, 'body' => (string) $body, 'blad' => ''];
         }
 
-        return ['ok' => false, 'body' => '', 'blad' => 'zbyt wiele przekierowań'];
+        $ctx = stream_context_create([
+            'http' => [
+                'method'        => 'GET',
+                'timeout'       => $this->timeout,
+                'user_agent'    => self::USER_AGENT,
+                'ignore_errors' => true,
+                'max_redirects' => 5,
+            ],
+            'ssl' => [
+                'verify_peer'      => true,
+                'verify_peer_name' => true,
+            ],
+        ]);
+        $body    = @file_get_contents($url, false, $ctx);
+        $httpRaw = $http_response_header[0] ?? '';
+        if ($body === false) {
+            return ['ok' => false, 'body' => '', 'blad' => 'błąd pobierania: ' . $httpRaw];
+        }
+        if (! str_contains($httpRaw, ' 200 ')) {
+            return ['ok' => false, 'body' => '', 'blad' => 'HTTP: ' . $httpRaw];
+        }
+
+        return ['ok' => true, 'body' => $body, 'blad' => ''];
     }
 }
