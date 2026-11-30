@@ -195,18 +195,15 @@ class Serwis
     {
         $bazowe = ['typ' => $typ, 'klucz' => $klucz, 'descr' => $descr, 'abuse_c' => $abuseC, 'roa_status' => $roaStatus, 'problem' => false, 'problem_opis' => '', 'waga' => '', 'kategoria' => 'ripe'];
 
+        // priorytety: abuse-c > RPKI invalid > brak ROA > pusty descr; jeden problem na obiekt
         if ($abuseC !== null && trim($abuseC) === '') {
             return array_merge($bazowe, ['problem' => true, 'problem_opis' => 'brak abuse-c', 'waga' => 'high', 'kategoria' => 'abuse']);
         }
-        if ($roaStatus !== null) {
-            if ($roaStatus === 'invalid') {
-                return array_merge($bazowe, ['problem' => true, 'problem_opis' => 'RPKI invalid (ROA nie pokrywa ogłoszenia)', 'waga' => 'critical', 'kategoria' => 'hijack']);
-            }
-            if ($roaStatus !== 'valid') {
-                return array_merge($bazowe, ['problem' => true, 'problem_opis' => 'brak ROA (' . $roaStatus . ')', 'waga' => 'medium', 'kategoria' => 'hijack']);
-            }
-
-            return $bazowe;
+        if ($roaStatus === 'invalid') {
+            return array_merge($bazowe, ['problem' => true, 'problem_opis' => 'RPKI invalid (ROA nie pokrywa ogłoszenia)', 'waga' => 'critical', 'kategoria' => 'hijack']);
+        }
+        if ($roaStatus !== null && $roaStatus !== 'valid') {
+            return array_merge($bazowe, ['problem' => true, 'problem_opis' => 'brak ROA (' . $roaStatus . ')', 'waga' => 'medium', 'kategoria' => 'hijack']);
         }
         if ($typ !== 'aut-num' && trim((string) $descr) === '') {
             // descr null (brak atrybutu w RIPE) też liczy się jako pusty dla inetnum/route
