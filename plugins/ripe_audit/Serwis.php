@@ -208,7 +208,8 @@ class Serwis
 
             return $bazowe;
         }
-        if ($descr !== null && trim($descr) === '') {
+        if ($typ !== 'aut-num' && trim((string) $descr) === '') {
+            // descr null (brak atrybutu w RIPE) też liczy się jako pusty dla inetnum/route
             return array_merge($bazowe, ['problem' => true, 'problem_opis' => 'pusty descr', 'waga' => 'low', 'kategoria' => 'ripe']);
         }
 

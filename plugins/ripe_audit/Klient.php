@@ -85,6 +85,9 @@ class Klient
         }
         $out = [];
         foreach ($this->obiekty($r['body']) as $o) {
+            if (($o['type'] ?? '') !== 'inetnum') {
+                continue; // inverse mbrs-by-ref łapie też person/role/org
+            }
             $a = $this->atrybuty($o);
             $pk = $o['primary-key']['attribute'][0]['value'] ?? '';
             $out[] = [
