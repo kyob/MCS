@@ -62,11 +62,17 @@ $fmtLiczba = static fn (int $n): string => number_format($n, 0, ',', "\u{00A0}")
         <?php else: ?>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0 align-middle">
-                <thead><tr><th>IP klienta</th><th>Model</th><th>Firmware</th><th>CVE</th><th>KEV</th><th>EPSS</th></tr></thead>
+                <thead><tr><th>IP klienta / urządzenie</th><th>Model</th><th>Firmware</th><th>CVE</th><th>KEV</th><th>EPSS</th></tr></thead>
                 <tbody>
                     <?php foreach ($trafienia as $t): ?>
                         <tr>
-                            <td><a class="font-monospace" href="<?= site_url('ip/' . rawurlencode((string) ($t['external_ip'] ?? ''))) ?>"><?= esc((string) ($t['external_ip'] ?? '—')) ?></a></td>
+                            <td>
+                                <?php if (! empty($t['external_ip'])): ?>
+                                    <a class="font-monospace" href="<?= site_url('ip/' . rawurlencode((string) $t['external_ip'])) ?>"><?= esc((string) $t['external_ip']) ?></a>
+                                <?php else: ?>
+                                    <span class="font-monospace small text-body-secondary" title="Brak IP w GenieACS — znajdź klienta po device_id/serialu w LMS"><?= esc((string) ($t['device_id'] ?? '—')) ?></span>
+                                <?php endif; ?>
+                            </td>
                             <td><?= esc(trim(($t['producent'] ?? '') . ' ' . ($t['model'] ?? '')) ?: '—') ?></td>
                             <td class="small text-body-secondary"><?= esc((string) ($t['firmware'] ?? '')) ?: '—' ?></td>
                             <td class="font-monospace small"><?= esc((string) ($t['cve'] ?? '')) ?></td>
