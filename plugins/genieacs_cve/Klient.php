@@ -1,0 +1,144 @@
+<?php
+
+namespace McsPluginy\genieacs_cve;
+
+/**
+ * GenieACS NBI API (HTTP Basic Auth). Pobiera listę urządzeń z wybranymi polami TR-069.
+ */
+final class Klient
+{
+    public const USER_AGENT = 'MCS/1.0 (+https://github.com/kyob/MCS)';
+
+    private string $baseUrl;
+
+    private string $username;
+
+    private string $password;
+
+    private int $timeout;
+
+    /** @var (callable(string, array<string, string>, int): array{ok: bool, http_code: int, body: string, error: string})|null */
+    private $http;
+
+    /**
+     * @param (callable(string, array<string, string>, int): array{ok: bool, http_code: int, body: string, error: string})|null $http
+     */
+    public function __construct(
+        string $baseUrl,
+        string $username,
+        string $password,
+        ?callable $http = null,
+        int $timeout = 60,
+    ) {
+        $this->baseUrl  = rtrim($baseUrl, '/');
+        $this->username = $username;
+        $this->password = $password;
+        $this->http     = $http;
+        $this->timeout  = max(1, $timeout);
+    }
+
+    public static function fromOpcje(?callable $http = null): self
+    {
+        return new self(
+            (string) env('mcs.genieacs.baseUrl', ''),
+            (string) env('mcs.genieacs.username', ''),
+            (string) env('mcs.genieacs.password', ''),
+            $http,
+            \App\Libraries\OpcjeMcs::int('mcs.genieacs.httpTimeout', 60),
+        );
+    }
+
+    public function czySkonfigurowany(): bool
+    {
+        return $this->baseUrl !== '' && $this->username !== '' && $this->password !== '';
+    }
+
+    /**
+     * Pobiera wszystkie urządzenia (paginacja). Zwraca surowe tablice urządzeń.
+     *
+     * @return array{ok: bool, urzadzenia: list<array<string, mixed>>, blad: string}
+     */
+    public function pobierzUrzadzenia(): array
+    {
+        if (! $this->czySkonfigurowany()) {
+            return ['ok' => false, 'urzadzenia' => [], 'blad' => 'brak konfiguracji mcs.genieacs.*'];
+        }
+
+        $url  = $this->baseUrl . '/devices?projection=' . rawurlencode('_deviceId._OUI,_deviceId._SerialNumber,InternetGatewayDevice.DeviceInfo.ModelName,InternetGatewayDevice.DeviceInfo.Manufacturer,InternetGatewayDevice.SoftwareVersion.FirmwareVersion,InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1.ExternalIPAddress');
+        $auth = base64_encode($this->username . ':' . $this->password);
+
+        $headers = [
+            'Authorization' => 'Basic ' . $auth,
+            'Accept'        => 'application/json',
+        ];
+
+        $wszystkie = [];
+        $skip     = 0;
+        $limit    = 500;
+        do {
+            $pagUrl = $url . '&limit=' . $limit . '&skip=' . $skip;
+            $r      = $this->get($pagUrl, $headers);
+            if (! $r['ok']) {
+                return ['ok' => false, 'urzadzenia' => [], 'blad' => $r['blad']];
+            }
+            $data = json_decode($r['body'], true);
+            if (! is_array($data)) {
+                return ['ok' => false, 'urzadzenia' => [], 'blad' => 'nieprawidłowy JSON z GenieACS'];
+            }
+            foreach ($data as $dev) {
+                if (is_array($dev)) {
+                    $wszystkie[] = $dev;
+                }
+            }
+            $skip += $limit;
+        } while (count($data) === $limit);
+
+        return ['ok' => true, 'urzadzenia' => $wszystkie, 'blad' => ''];
+    }
+
+    /**
+     * @param array<string, string> $headers
+     *
+     * @return array{ok: bool, http_code: int, body: string, blad: string}
+     */
+    private function get(string $url, array $headers): array
+    {
+        if ($this->http !== null) {
+            $r = ($this->http)($url, $headers, $this->timeout);
+            if (! $r['ok']) {
+                return ['ok' => false, 'http_code' => 0, 'body' => '', 'blad' => $r['error']];
+            }
+
+            return ['ok' => $r['http_code'] === 200, 'http_code' => $r['http_code'], 'body' => $r['body'], 'blad' => $r['http_code'] !== 200 ? 'HTTP ' . $r['http_code'] : ''];
+        }
+
+        $headerLines = [];
+        foreach ($headers as $k => $v) {
+            $headerLines[] = $k . ': ' . $v;
+        }
+        $ctx = stream_context_create([
+            'http' => [
+                'method'        => 'GET',
+                'timeout'       => $this->timeout,
+                'user_agent'    => self::USER_AGENT,
+                'header'        => implode("\r\n", $headerLines),
+                'ignore_errors' => true,
+            ],
+            'ssl' => [
+                'verify_peer'      => (bool) env('mcs.genieacs.tlsVerifyPeer', true),
+                'verify_peer_name' => (bool) env('mcs.genieacs.tlsVerifyPeer', true),
+            ],
+        ]);
+        $body    = @file_get_contents($url, false, $ctx);
+        $httpRaw = $http_response_header[0] ?? '';
+        if ($body === false) {
+            return ['ok' => false, 'http_code' => 0, 'body' => '', 'blad' => 'błąd pobierania: ' . $httpRaw];
+        }
+        $code = 0;
+        if (preg_match('/\s(\d{3})\s/', $httpRaw, $m)) {
+            $code = (int) $m[1];
+        }
+
+        return ['ok' => $code === 200, 'http_code' => $code, 'body' => $body, 'blad' => $code !== 200 ? 'HTTP ' . $code : ''];
+    }
+}

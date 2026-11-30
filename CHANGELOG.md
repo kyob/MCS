@@ -5,6 +5,8 @@ Format wzorowany na [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- Wtyczka `kev_epss`: katalog CVE z CISA KEV (aktywnie eksploatowane) i FIRST EPSS (prawdopodobieństwo eksploatacji w 30 dni). Oba źródła publiczne, bez klucza API, pobierane raz na dobę. Dane referencyjne — nie tworzą incydentów.
+- Wtyczka `genieacs_cve`: inwentarz CPE klientów z GenieACS (TR-069 NBI) dopasowany do KEV/EPSS. Wykrywa podatne urządzenia klientów; incydent gdy external_ip CPE należy do naszego AS. Wymaga `mcs.genieacs.baseUrl/username/password`.
 - Wtyczka `blocklist_de`: listy ataków z 48 h (ssh, mail, bruteforcelogin, bots, strongips), incydent tylko dla adresów z prefiksów AS.
 - Wtyczka `urlhaus`: zrzut recent abuse.ch, incydent gdy host URL-a jest adresem IP z prefiksów AS.
 - Enrichment GreyNoise Community na `/ip/{ip}` (poza badge, bez zapytań z crona).

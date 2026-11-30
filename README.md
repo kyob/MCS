@@ -27,7 +27,9 @@ Każde źródło to katalog `plugins/{zrodlo}/` (kontrakt: [plugins/README.md](p
 | `cert_n6` | CERT N6 (API: bearer / apiKey / cert klienta) | tak |
 | `cloudflare_botnet` | Cloudflare Botnet Intelligence (API) | tak |
 | `dnsbl` | skaner DNSBL własnych adresów IP (z panelu lub cron) | tak |
+| `genieacs_cve` | GenieACS (TR-069) inwentarz CPE × CISA KEV/EPSS — podatne urządzenia klientów | tak (IP klienta w AS) |
 | `greynoise` | GreyNoise Community API — enrichment IP | tylko enrichment |
+| `kev_epss` | CISA KEV + FIRST EPSS — katalog CVE (bez klucza, raz na dobę) | dane referencyjne |
 | `ismalicious` | isMalicious — enrichment IP | tylko enrichment |
 | `lms_mapowanie` | LMS — IP → komputer / abonent | tylko enrichment |
 | `mojecert` | MojeCert (API) | tak |

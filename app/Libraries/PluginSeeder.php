@@ -90,6 +90,16 @@ class PluginSeeder
             'nazwa'  => 'GreyNoise',
             'opis'   => 'Enrichment Community API (szum vs incydent). Lookup ręczny na karcie IP, cache 7 dni, poza indeksem badge. Klucz: Wtyczki → GreyNoise → Klucz.',
         ],
+        [
+            'zrodlo' => 'kev_epss',
+            'nazwa'  => 'CISA KEV + EPSS',
+            'opis'   => 'Katalog CVE: CISA KEV (aktywnie eksploatowane) + FIRST EPSS (prawdopodobieństwo eksploatacji w 30 dni). Oba źródła publiczne, bez klucza, raz na dobę. Dane referencyjne — nie tworzy incydentów; używane przez genieacs_cve.',
+        ],
+        [
+            'zrodlo' => 'genieacs_cve',
+            'nazwa'  => 'GenieACS CVE',
+            'opis'   => 'Inwentarz CPE z GenieACS (TR-069) dopasowany do CISA KEV/EPSS: wykrywa klientów z podatnymi urządzeniami. Wymaga mcs.genieacs.baseUrl + dane logowania. Incydenty per IP klienta.',
+        ],
     ];
 
     public function __construct(private readonly ?BaseConnection $db = null)

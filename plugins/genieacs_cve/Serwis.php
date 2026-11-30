@@ -1,0 +1,210 @@
+<?php
+
+namespace McsPluginy\genieacs_cve;
+
+use App\Libraries\ImportHarmonogram;
+use App\Libraries\IncydentZapis;
+use App\Libraries\Siec\AsMatcher;
+use App\Libraries\StanGodzinny;
+use CodeIgniter\Database\BaseConnection;
+use Throwable;
+
+/**
+ * Przebieg genieacs_cve: GenieACS NBI → inwentarz CPE → dopasowanie do mcs_kev_epss →
+ * trafienia per urządzenie + incydenty per IP klienta (tylko gdy external_ip w naszym AS).
+ */
+final class Serwis
+{
+    public const ZRODLO = 'genieacs_cve';
+
+    private const MIN_ODSTEP_S = 21600; // raz na 6 h
+
+    private Klient $klient;
+
+    private Parser $parser;
+
+    private StanGodzinny $stan;
+
+    private AsMatcher $matcher;
+
+    private IncydentZapis $zapis;
+
+    private BaseConnection $db;
+
+    private int $teraz;
+
+    public function __construct(
+        ?Klient $klient = null,
+        ?Parser $parser = null,
+        ?StanGodzinny $stan = null,
+        ?AsMatcher $matcher = null,
+        ?IncydentZapis $zapis = null,
+        ?BaseConnection $db = null,
+        ?int $teraz = null,
+    ) {
+        $this->klient  = $klient ?? Klient::fromOpcje();
+        $this->parser  = $parser ?? new Parser();
+        $this->stan    = $stan ?? new StanGodzinny();
+        $this->matcher = $matcher ?? new AsMatcher();
+        $this->zapis   = $zapis ?? new IncydentZapis();
+        $this->db      = $db ?? \Config\Database::connect();
+        $this->teraz   = $teraz ?? time();
+    }
+
+    /**
+     * @return array{status: string, msg: string, urzadzenia: int, trafienia: int}
+     */
+    public function uruchom(): array
+    {
+        if (! $this->klient->czySkonfigurowany()) {
+            return ['status' => 'blad', 'msg' => 'brak konfiguracji mcs.genieacs.baseUrl/username/password', 'urzadzenia' => 0, 'trafienia' => 0];
+        }
+
+        $zapisany = $this->stan->odczyt(self::ZRODLO);
+        if ($zapisany['ostatnia_proba_at'] !== null
+            && $this->teraz - $zapisany['ostatnia_proba_at'] < self::MIN_ODSTEP_S
+        ) {
+            return ['status' => 'pominieto', 'msg' => 'pominięto (harmonogram, raz na 6 h)', 'urzadzenia' => 0, 'trafienia' => 0];
+        }
+        if ($zapisany['nastepne_po'] !== null && $this->teraz < $zapisany['nastepne_po']) {
+            return ['status' => 'pominieto', 'msg' => 'pominięto (backoff po błędzie)', 'urzadzenia' => 0, 'trafienia' => 0];
+        }
+
+        $this->stan->zapisz(self::ZRODLO, $this->teraz, $this->teraz + self::MIN_ODSTEP_S, 0);
+
+        try {
+            $pobrane = $this->klient->pobierzUrzadzenia();
+            if (! $pobrane['ok']) {
+                return $this->blad($pobrane['blad'], $zapisany['bledy_z_rzedu']);
+            }
+
+            $minEpss = (float) env('mcs.genieacs.minEpss', 0.5);
+            $kevOnly = (bool) env('mcs.genieacs.kevOnly', false);
+
+            $kevEpss = $this->pobierzKevEpss($minEpss, $kevOnly);
+            if ($kevEpss === []) {
+                return $this->blad('brak danych KEV/EPSS — najpierw uruchom wtyczkę kev_epss', $zapisany['bledy_z_rzedu']);
+            }
+
+            $teraz = gmdate('Y-m-d H:i:sP', $this->teraz);
+            $liczbaUrzadzen = 0;
+            $liczbaTrafien  = 0;
+            $incydenty      = [];
+
+            foreach ($pobrane['urzadzenia'] as $dev) {
+                $cpe = $this->parser->urzadzenie($dev);
+                if ($cpe === null) {
+                    continue;
+                }
+                $liczbaUrzadzen++;
+                $this->db->table('mcs_genieacs_cve_urzadzenia')->upsert([
+                    'device_id'       => $cpe['device_id'],
+                    'oui'             => $cpe['oui'],
+                    'producent'       => $cpe['producent'],
+                    'model'           => $cpe['model'],
+                    'firmware'        => $cpe['firmware'],
+                    'external_ip'     => $cpe['external_ip'],
+                    'serial'          => $cpe['serial'],
+                    'ostatni_seen_at' => $teraz,
+                ], ['device_id']);
+
+                $cve = $this->parser->dopasujCve($cpe, $kevEpss, $minEpss, $kevOnly);
+                foreach ($cve as $c) {
+                    $liczbaTrafien++;
+                    $this->db->table('mcs_genieacs_cve_trafienia')->upsert([
+                        'device_id'   => $cpe['device_id'],
+                        'cve'         => $c['cve'],
+                        'external_ip' => $cpe['external_ip'],
+                        'model'       => $cpe['model'],
+                        'firmware'    => $cpe['firmware'],
+                        'kev'         => $c['kev'],
+                        'epss_score' => $c['epss_score'],
+                        'kategoria'   => 'cpe_cve',
+                        'aktywne'     => true,
+                        'ostatnie_at' => $teraz,
+                    ], ['device_id', 'cve']);
+
+                    // Incydent tylko gdy IP klienta należy do naszego AS.
+                    if ($cpe['external_ip'] !== null && $this->matcher->czyNaszeIp($cpe['external_ip'])) {
+                        $incydenty[] = [
+                            'zrodlo'           => self::ZRODLO,
+                            'klucz_dedupu'     => self::ZRODLO . '|' . $cpe['device_id'] . '|' . $c['cve'],
+                            'podmiot_typ'      => 'ip',
+                            'podmiot'          => $cpe['external_ip'],
+                            'zaobserwowano_at' => $teraz,
+                            'waga'             => $c['kev'] ? 90 : 60,
+                            'wersja_wagi'      => 'v1',
+                            'kategoria'        => 'cpe_cve',
+                            'tytul'            => sprintf('Podatne CPE: %s %s (%s) — %s%s', $cpe['producent'], $cpe['model'], $cpe['firmware'], $c['cve'], $c['kev'] ? ' [KEV]' : ''),
+                            'payload'          => ['device_id' => $cpe['device_id'], 'cve' => $c['cve'], 'kev' => $c['kev'], 'epss' => $c['epss_score'], 'model' => $cpe['model']],
+                        ];
+                    }
+                }
+            }
+
+            if ($incydenty !== []) {
+                $this->zapis->zapiszWiele($incydenty);
+            }
+
+            $this->db->table('mcs_genieacs_cve_stan')->update(1, [
+                'wynik'           => 'ok',
+                'wynik_at'        => $teraz,
+                'urzadzenia'      => $liczbaUrzadzen,
+                'trafienia'       => $liczbaTrafien,
+                'ostatnie_ok_at'  => $teraz,
+            ]);
+            $this->log('pobrano', "urządzeń: {$liczbaUrzadzen}, trafień CVE: {$liczbaTrafien}, incydentów: " . count($incydenty));
+            $this->stan->zapisz(self::ZRODLO, $this->teraz, $this->teraz + self::MIN_ODSTEP_S, 0);
+
+            return [
+                'status'     => 'ok',
+                'msg'        => "urządzeń: {$liczbaUrzadzen}, trafień: {$liczbaTrafien}, incydentów: " . count($incydenty),
+                'urzadzenia' => $liczbaUrzadzen,
+                'trafienia'  => $liczbaTrafien,
+            ];
+        } catch (Throwable $e) {
+            return $this->blad('wyjątek: ' . $e->getMessage(), $zapisany['bledy_z_rzedu']);
+        }
+    }
+
+    /**
+     * @return list<array{cve: string, kev: bool, epss_score: ?float, kev_vulnerability: ?string}>
+     */
+    private function pobierzKevEpss(float $minEpss, bool $kevOnly): array
+    {
+        $q = $this->db->table('mcs_kev_epss')
+            ->select('cve, kev, epss_score, kev_vulnerability')
+            ->where('kev', true);
+        if (! $kevOnly) {
+            $q->orWhere('epss_score >=', $minEpss);
+        }
+
+        return $q->get()->getResultArray() ?: [];
+    }
+
+    /**
+     * @return array{status: string, msg: string, urzadzenia: int, trafienia: int}
+     */
+    private function blad(string $msg, int $bledyZRzedu): array
+    {
+        $n = $bledyZRzedu + 1;
+        $this->stan->zapisz(self::ZRODLO, $this->teraz, ImportHarmonogram::poBledzie($this->teraz, $n), $n);
+        $this->log('blad', $msg);
+        $this->db->table('mcs_genieacs_cve_stan')->update(1, [
+            'wynik'         => 'blad',
+            'wynik_at'      => gmdate('Y-m-d H:i:sP', $this->teraz),
+            'bledy_z_rzedu' => $n,
+        ]);
+
+        return ['status' => 'blad', 'msg' => $msg, 'urzadzenia' => 0, 'trafienia' => 0];
+    }
+
+    private function log(string $zdarzenie, string $opis): void
+    {
+        $this->db->table('mcs_genieacs_cve_historia')->insert([
+            'at'        => gmdate('Y-m-d H:i:sP', $this->teraz),
+            'zdarzenie' => $zdarzenie,
+            'opis'      => mb_substr($opis, 0, 2000),
+        ]);
+    }
+}
