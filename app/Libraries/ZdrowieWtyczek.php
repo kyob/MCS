@@ -15,6 +15,21 @@ class ZdrowieWtyczek
     public const STALE_GODZIN = 48;
 
     /**
+     * Zarejestrowane źródła mające plugin w plugins/ (reszta to czyste enrichmenty bez przebiegów).
+     *
+     * @return list<string>
+     */
+    public static function zrodlaZPluginami(): array
+    {
+        $out = [];
+        foreach ((new PluginRegistry())->zaladuj() as $plugin) {
+            $out[] = $plugin->zrodlo();
+        }
+
+        return $out;
+    }
+
+    /**
      * Dane paska ostrzeżenia w panelu: null, gdy wszystko OK albo gdy nie da się odczytać stanu
      * (pasek nigdy nie psuje strony).
      *
@@ -25,7 +40,7 @@ class ZdrowieWtyczek
     public static function pasek(?array $wiersze = null, ?\DateTimeImmutable $teraz = null): ?array
     {
         try {
-            $wynik = self::ocen($wiersze ?? model(PluginModel::class)->wszystkie(), $teraz);
+            $wynik = self::ocen($wiersze ?? model(PluginModel::class)->wszystkie(), $teraz, self::STALE_GODZIN, self::zrodlaZPluginami());
         } catch (\Throwable) {
             return null;
         }
@@ -46,7 +61,10 @@ class ZdrowieWtyczek
      *   wtyczki: list<array{zrodlo: string, ok: ?bool, health_at: ?string, msg: string, problem: string}>
      * }
      */
-    public static function ocen(array $wiersze, ?\DateTimeImmutable $teraz = null, int $staleGodzin = self::STALE_GODZIN): array
+    /**
+     * @param list<string>|null $zrodlaZPluginami null = wszystkie; lista = tylko te z pluginem w plugins/
+     */
+    public static function ocen(array $wiersze, ?\DateTimeImmutable $teraz = null, int $staleGodzin = self::STALE_GODZIN, ?array $zrodlaZPluginami = null): array
     {
         $teraz = $teraz ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         $graniczny = $teraz->modify('-' . max(1, $staleGodzin) . ' hours')->getTimestamp();
@@ -60,6 +78,9 @@ class ZdrowieWtyczek
                 continue;
             }
             $zrodlo = (string) ($w['zrodlo'] ?? '');
+            if ($zrodlaZPluginami !== null && ! in_array($zrodlo, $zrodlaZPluginami, true)) {
+                continue; // czysty enrichment (np. ripestat) — nie ma przebiegów, nie oceniamy
+            }
             $okRaw  = $w['health_ok'] ?? null;
             $ok     = $okRaw === null ? null : PluginModel::jakoBool($okRaw);
             $at     = isset($w['health_at']) && $w['health_at'] !== '' ? (string) $w['health_at'] : null;

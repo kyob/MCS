@@ -16,7 +16,7 @@ class Health extends BaseController
     public function index()
     {
         try {
-            $wynik = ZdrowieWtyczek::ocen(model(PluginModel::class)->wszystkie());
+            $wynik = ZdrowieWtyczek::ocen(model(PluginModel::class)->wszystkie(), null, ZdrowieWtyczek::STALE_GODZIN, ZdrowieWtyczek::zrodlaZPluginami());
         } catch (\Throwable) {
             return $this->response->setStatusCode(500)->setJSON([
                 'status' => 'UNKNOWN',

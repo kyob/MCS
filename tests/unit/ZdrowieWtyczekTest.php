@@ -95,19 +95,19 @@ final class ZdrowieWtyczekTest extends CIUnitTestCase
     public function testPasekNullGdyWszystkoOk(): void
     {
         $this->assertNull(ZdrowieWtyczek::pasek([
-            $this->wtyczka('a', true, '2026-10-28 11:50:00+00'),
+            $this->wtyczka('rpki', true, '2026-10-28 11:50:00+00'), // źródło z pluginem (filtr pasek)
         ], $this->teraz()));
     }
 
     public function testPasekZOpisemGdyAwaria(): void
     {
         $p = ZdrowieWtyczek::pasek([
-            $this->wtyczka('zla', false, '2026-10-28 11:50:00+00', false, 'API 500'),
+            $this->wtyczka('dnsbl', false, '2026-10-28 11:50:00+00', false, 'API 500'), // źródło z pluginem (filtr pasek)
         ], $this->teraz());
 
         $this->assertNotNull($p);
         $this->assertSame('CRITICAL', $p['status']);
-        $this->assertStringContainsString('zla: API 500', $p['opis']);
+        $this->assertStringContainsString('dnsbl: API 500', $p['opis']);
     }
 
     public function testPasekNieRzucaPrzyBrakuTabeliPluginow(): void
