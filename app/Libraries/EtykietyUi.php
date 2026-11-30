@@ -30,6 +30,7 @@ class EtykietyUi
         'ioda'               => 'IODA outage',
         'rpki'               => 'RPKI/ROA',
         'ptr_check'          => 'PTR/reverse DNS',
+        'ripe_audit'         => 'RIPE audyt',
         'torvpn'             => 'Tor/VPN listy',
     ];
 

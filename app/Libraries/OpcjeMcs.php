@@ -55,6 +55,12 @@ final class OpcjeMcs
             'grupa' => 'Sieć / AS', 'etykieta' => 'ASN globalny („nasze IP”, domyślny dla pluginów)', 'typ' => 'asn', 'domyslna' => (string) \App\Libraries\Siec\AsMatcher::DOMYSLNY_ASN,
             'env_dawny' => 'mcs.as198050.asn',
         ];
+        $d['mcs.ripeAudit.asn'] = [
+            'grupa' => 'Sieć / AS', 'etykieta' => 'RIPE audyt — ASN (puste = własny AS z „ASN globalny”)', 'typ' => 'text', 'domyslna' => '',
+            'wzorzec'  => '/^(AS)?\d{1,10}$/i',
+            'blad_wzorzec' => 'ASN jako liczba (np. 198050) lub „AS198050”; puste = własny AS',
+            'opis'     => 'Wtyczka ripe_audit audytuje obiekty RIPE tego AS (inetnum/route/ROA/abuse-c). Puste = mcs.as.asn.',
+        ];
         $d['mcs.revDns.cacheTtl'] = [
             'grupa' => 'Sieć / AS', 'etykieta' => 'Reverse DNS — cache TTL (s)', 'typ' => 'int', 'domyslna' => '3600', 'min' => 60, 'max' => 7 * self::DOBA,
         ];

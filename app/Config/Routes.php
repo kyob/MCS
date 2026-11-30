@@ -20,6 +20,7 @@ $routes->get('dashboard/genieacs', 'Dashboard::genieacs');
 $routes->get('dashboard/ioda', 'Dashboard::ioda');
 $routes->get('dashboard/rpki', 'Dashboard::rpki');
 $routes->get('dashboard/ptr', 'Dashboard::ptr');
+$routes->get('dashboard/ripe-audit', 'Dashboard::ripeAudit');
 $routes->get('dashboard/eksport.csv', 'Dashboard::eksportCsv');
 $routes->get('szukaj', 'Dashboard::szukaj');
 

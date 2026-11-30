@@ -114,6 +114,12 @@ $wtyczkiMenu = $wtyczkiMenu
                                href="<?= site_url('dashboard/ptr') ?>">PTR/reverse DNS</a>
                         </li>
                         <?php endif; ?>
+                        <?php if (! empty($wtyczkiMenu['ripe_audit'])): ?>
+                        <li>
+                            <a class="dropdown-item<?= $nav === 'ripe_audit' ? ' active' : '' ?>"
+                               href="<?= site_url('dashboard/ripe-audit') ?>">RIPE audyt</a>
+                        </li>
+                        <?php endif; ?>
                     </ul>
                 </li>
                 <li class="nav-item">

@@ -61,6 +61,11 @@ class PluginSeeder
             'opis'   => 'Walidacja PTR dla własnych IP klientów: reverse + forward PTR→IP, raz na 6 h. brak PTR / mismatch → incydenty + /dashboard/ptr. Bez klucza (czyste DNS).',
         ],
         [
+            'zrodlo' => 'ripe_audit',
+            'nazwa'  => 'RIPE audyt',
+            'opis'   => 'Audyt obiektów RIPE DB dla ASN z opcji mcs.ripeAudit.asn (puste = własny AS): abuse-c, descr, ROA per route. Raz na 12 h, bez klucza. Problemy → incydenty + /dashboard/ripe-audit.',
+        ],
+        [
             'zrodlo' => 'ioda',
             'nazwa'  => 'IODA outage',
             'opis'   => 'IODA (Georgia Tech): outage\'y internetu dla własnego ASN i kraju (BGP, active probing, IBR). Darmowe API v2, bez klucza, raz na 1 h. Aktywne outage\'y → incydenty + /dashboard/ioda.',

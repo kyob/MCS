@@ -632,6 +632,37 @@ class Dashboard extends BaseController
         ]));
     }
 
+    public function ripeAudit()
+    {
+        $blad = null;
+        $obiekty = [];
+        $stan = null;
+        $historia = [];
+        try {
+            $db = db_connect();
+            $stan = $db->table('mcs_ripe_audit_stan')->where('id', 1)->get()->getRowArray() ?: null;
+            $asn  = (int) ($stan['asn'] ?? 0);
+            $obiekty = $db->table('mcs_ripe_audit_obiekty')
+                ->where('asn', $asn > 0 ? $asn : 0)
+                ->orderBy('problem', 'DESC')
+                ->orderBy('typ')->orderBy('klucz')
+                ->get()->getResultArray();
+            $historia = $db->table('mcs_ripe_audit_historia')
+                ->orderBy('started_at', 'DESC')
+                ->limit(50)
+                ->get()->getResultArray();
+        } catch (\Throwable $e) {
+            $blad = 'Nie udało się odczytać danych RIPE audyt (czy migracje są uruchomione?).';
+        }
+
+        return view('dashboard/ripe_audit', $this->daneWidoku('ripe_audit', [
+            'blad'      => $blad,
+            'obiekty'   => $obiekty,
+            'stan'      => $stan,
+            'historia'  => $historia,
+        ]));
+    }
+
     public function threatfox()
     {
         $blad = null;
@@ -1027,6 +1058,7 @@ class Dashboard extends BaseController
             'ioda'              => 'IODA outage — MCS',
             'rpki'              => 'RPKI/ROA — MCS',
             'ptr_check'         => 'PTR/reverse DNS — MCS',
+            'ripe_audit'        => 'RIPE audyt — MCS',
             default             => 'Przegląd — MCS',
         };
 
