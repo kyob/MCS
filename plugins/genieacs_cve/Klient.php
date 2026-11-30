@@ -76,7 +76,7 @@ final class Klient
         $skip     = 0;
         $limit    = 500;
         do {
-            $pagUrl = $url . '&limit=' . $limit . '&skip=' . $skip;
+            $pagUrl = $url . '?limit=' . $limit . '&skip=' . $skip;
             $r      = $this->get($pagUrl, $headers);
             if (! $r['ok']) {
                 return ['ok' => false, 'urzadzenia' => [], 'blad' => $r['blad']];
