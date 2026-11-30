@@ -58,13 +58,13 @@ final class RipestatClientTest extends CIUnitTestCase
         $dane   = [
             'abuse-contact-finder' => ['abuse_contacts' => ['abuse@example.net', 'abuse@example.net']],
             'network-info'          => ['asns' => ['198050'], 'prefix' => '91.231.80.0/22'],
-            'whois'                 => ['records' => [[[
+            'whois'                 => ['records' => [[
                 ['key' => 'inetnum', 'value' => '91.231.80.0/22'],
                 ['key' => 'country', 'value' => 'PL'],
                 ['key' => 'netname', 'value' => 'PL-ALFA-SYSTEM-20110914'],
                 ['key' => 'descr', 'value' => 'Alfa System'],
                 ['key' => 'org', 'value' => 'ORG-MPTA12-RIPE'],
-            ]]]],
+            ]]],
             'routing-status'        => ['visibility' => ['v4' => ['ris_peers_seeing' => 324, 'total_ris_peers' => 324]]],
         ];
         $s = $client->spłaszcz($dane);
