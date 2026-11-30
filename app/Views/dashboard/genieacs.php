@@ -71,7 +71,7 @@ $fmtLiczba = static fn (int $n): string => number_format($n, 0, ',', "\u{00A0}")
                                     <a class="font-monospace" href="<?= site_url('ip/' . rawurlencode((string) $t['external_ip'])) ?>"><?= esc((string) $t['external_ip']) ?></a>
                                 <?php else: ?>
                                     <a class="font-monospace small" target="_blank" rel="noopener noreferrer"
-                                       href="http://genieacs.alfa-system.net:3000/#!/devices?query=<?= rawurlencode('{"_id":"' . (string) ($t['device_id'] ?? '') . '"}') ?>"
+                                       href="http://genieacs.alfa-system.net:3000/#!/devices/<?= rawurlencode((string) ($t['device_id'] ?? '')) ?>"
                                        title="Otwórz urządzenie w GenieACS UI (brak IP — znajdź klienta po serialu w LMS)"><?= esc((string) ($t['device_id'] ?? '—')) ?></a>
                                 <?php endif; ?>
                             </td>
