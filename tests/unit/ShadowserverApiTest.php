@@ -48,14 +48,24 @@ final class ShadowserverApiTest extends CIUnitTestCase
         $this->assertStringContainsString('403', $r['blad']);
     }
 
-    public function testRaportParsujeListeWierszy(): void
+    public function testRaportyAsnParsujeBezposredniaListeEventow(): void
     {
-        $http = static fn (): array => ['ok' => true, 'http_code' => 200, 'body' => json_encode(['data' => [['ip' => '91.231.80.10', 'port' => 25, 'tag' => 'smtp', 'timestamp' => '2026-11-30']]]), 'blad' => ''];
+        $http = static fn (): array => ['ok' => true, 'http_code' => 200, 'body' => json_encode([['ip' => '91.231.80.10', 'port' => 25, 'tag' => ['smtp'], 'type' => 'scan', 'timestamp' => '2026-11-30']]), 'blad' => ''];
         $k = new Klient('key', 'secret', 10, $http);
-        $r = $k->raport('scan', 'asn:198050');
+        $r = $k->raportyAsn(198050, '2026-11-24:2026-12-01');
 
         $this->assertTrue($r['ok']);
         $this->assertCount(1, $r['dane']);
         $this->assertSame('91.231.80.10', $r['dane'][0]['ip']);
+    }
+
+    public function testRaportyAsnOdrzucaSlownikZamiastListy(): void
+    {
+        $http = static fn (): array => ['ok' => true, 'http_code' => 200, 'body' => '{"data": []}', 'blad' => ''];
+        $k = new Klient('key', 'secret', 10, $http);
+        $r = $k->raportyAsn(198050, '2026-11-24:2026-12-01');
+
+        $this->assertFalse($r['ok']);
+        $this->assertSame([], $r['dane']);
     }
 }

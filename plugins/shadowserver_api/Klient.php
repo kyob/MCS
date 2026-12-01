@@ -104,19 +104,23 @@ class Klient
     }
 
     /**
-     * Raport programu dla zapytania (np. scan dla asn:198050).
+     * Raporty (reports/query) dla własnego ASN z zakresu dat (YYYY-MM-DD:YYYY-MM-DD).
+     * Odpowiedź API to bezpośrednia tablica eventów.
      *
      * @return array{ok: bool, dane: list<array<string, mixed>>, blad: string}
      */
-    public function raport(string $program, string $query): array
+    public function raportyAsn(int $asn, string $zakresDat, int $limit = 1000): array
     {
-        $r = $this->call($program, ['query' => $query]);
+        $r = $this->call('reports/query', [
+            'query' => ['asn' => $asn],
+            'date'  => $zakresDat,
+            'limit' => max(1, min(10000, $limit)),
+        ]);
         if (! $r['ok']) {
             return ['ok' => false, 'dane' => [], 'blad' => $r['blad']];
         }
-        $d = is_array($r['data']) ? $r['data'] : [];
-        $wiersze = $d['data'] ?? $d;
-        if (! is_array($wiersze)) {
+        $wiersze = is_array($r['data']) ? $r['data'] : [];
+        if (! array_is_list($wiersze)) {
             return ['ok' => false, 'dane' => [], 'blad' => 'brak danych w odpowiedzi'];
         }
 

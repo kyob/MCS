@@ -20,7 +20,12 @@ class Serwis
 
     private const MIN_ODSTEP_S = 43200; // 12 h
     private const MAX_BACKOFF_S = 86400;
-    private const PROGRAM = 'scan';
+    private const PROGRAM = 'reports/query';
+
+    /** Zakres dat raportów (dni wstecz) i limit wierszy na przebieg. */
+    private const DNI_WSTECZ = 7;
+
+    private const LIMIT_WIERSZY = 1000;
 
     private BaseConnection $db;
     private Klient $klient;
@@ -79,7 +84,8 @@ class Serwis
                 throw new \RuntimeException('API test/ping: ' . $ping['blad']);
             }
 
-            $raport = $this->klient->raport(self::PROGRAM, 'asn:' . $asn);
+            $zakres = gmdate('Y-m-d', $teraz - self::DNI_WSTECZ * 86400) . ':' . gmdate('Y-m-d', $teraz);
+            $raport = $this->klient->raportyAsn($asn, $zakres, self::LIMIT_WIERSZY);
             if (! $raport['ok']) {
                 throw new \RuntimeException('API ' . self::PROGRAM . ': ' . $raport['blad']);
             }
@@ -87,7 +93,7 @@ class Serwis
             $incydenty = $this->zapiszWiersze($teraz, $raport['dane']);
             $ile = count($raport['dane']);
 
-            $msg = sprintf('Shadowserver API %s: AS%d, wiersze=%d, incydenty=%d', self::PROGRAM, $asn, $ile, $incydenty);
+            $msg = sprintf('Shadowserver API %s: AS%d, zakres=%s, wiersze=%d, incydenty=%d', self::PROGRAM, $asn, $zakres, $ile, $incydenty);
 
             $this->zapiszStan([
                 'ostatnie_ok_at' => self::fmt($teraz),
@@ -132,9 +138,10 @@ class Serwis
                 continue;
             }
             $port = isset($w['port']) ? (int) $w['port'] : null;
-            $tag  = (string) ($w['tag'] ?? '');
+            $tag  = is_array($w['tag'] ?? null) ? implode(',', $w['tag']) : (string) ($w['tag'] ?? '');
             $ts   = (string) ($w['timestamp'] ?? '');
             $proto = isset($w['protocol']) ? (string) $w['protocol'] : null;
+            $typ  = (string) ($w['type'] ?? 'event');
 
             $istnieje = $this->db->table('mcs_shadowserver_api_wiersze')
                 ->where('ip', $ip)->where('port', $port)->where('tag', $tag)->where('timestamp', $ts)
@@ -157,7 +164,7 @@ class Serwis
                 'waga'             => 'medium',
                 'wersja_wagi'      => 'v1',
                 'kategoria'        => 'shadowserver',
-                'tytul'            => mb_substr('Shadowserver scan: ' . $ip . ($port !== null ? ':' . $port : '') . ($tag !== '' ? ' [' . $tag . ']' : ''), 0, 255),
+                'tytul'            => mb_substr('Shadowserver ' . $typ . ': ' . $ip . ($port !== null ? ':' . $port : '') . ($tag !== '' ? ' [' . $tag . ']' : ''), 0, 255),
                 'payload'          => $w,
             ];
         }
@@ -176,8 +183,9 @@ class Serwis
                 continue;
             }
             $port = isset($w['port']) ? (int) $w['port'] : null;
+            $tagW = is_array($w['tag'] ?? null) ? implode(',', $w['tag']) : (string) ($w['tag'] ?? '');
             $wiersz = $this->db->table('mcs_shadowserver_api_wiersze')
-                ->where('ip', $ip)->where('port', $port)->where('tag', (string) ($w['tag'] ?? ''))->where('timestamp', (string) ($w['timestamp'] ?? ''))
+                ->where('ip', $ip)->where('port', $port)->where('tag', $tagW)->where('timestamp', (string) ($w['timestamp'] ?? ''))
                 ->get()->getRowArray();
             if (is_array($wiersz) && (int) ($wiersz['incydent_id'] ?? 0) === 0) {
                 $mapa[(int) $wiersz['id']] = $wyniki[$i]['incydent_id'];
