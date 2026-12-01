@@ -55,7 +55,7 @@ class Serwis
     public function uruchom(): array
     {
         if (! $this->klient->maKlucz()) {
-            return ['status' => 'pominieto', 'msg' => 'pominięto — brak klucza Shadowserver API (mcs.shadowserver.apiKey + mcs.shadowserver.apiSecret w .env)'];
+            return ['status' => 'pominieto', 'msg' => 'pominięto — brak klucza Shadowserver API (Wtyczki → Shadowserver API → Klucz: apiKey + apiSecret)'];
         }
 
         $teraz = ($this->zegar)();

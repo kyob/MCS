@@ -206,7 +206,11 @@
                                                 title="Wklej klucz API">
                                             <i class="bi bi-key me-1" aria-hidden="true"></i>Klucz
                                         </button>
-                                        <?php if ($stanKlucza !== null && empty($stanKlucza['ustawiony'])): ?>
+                                        <?php
+                                        $kluczUstawiony = $stanKlucza['ustawiony']
+                                            ?? (is_array($stanKlucza['klucz'] ?? null) ? (bool) ($stanKlucza['klucz']['ustawiony'] ?? false) : false);
+                                        ?>
+                                        <?php if ($stanKlucza !== null && ! $kluczUstawiony): ?>
                                             <span class="badge text-bg-warning">brak klucza</span>
                                         <?php endif; ?>
                                     <?php endif; ?>
@@ -345,11 +349,15 @@ $etykietaZrodlaKlucza = static function (string $zrodlo): string {
     'tytul'       => 'API Key Shadowserver',
     'zrodlo'      => 'shadowserver_api',
     'pole'        => 'mcs_shadowserver_api_key',
-    'stan'        => is_array($kluczeZrodel['shadowserver_api'] ?? null) ? $kluczeZrodel['shadowserver_api'] : [],
-    'etykietaZrodla' => $etykietaZrodlaKlucza((string) ($kluczeZrodel['shadowserver_api']['zrodlo'] ?? '')),
+    'stan'        => is_array($kluczeZrodel['shadowserver_api']['klucz'] ?? null) ? $kluczeZrodel['shadowserver_api']['klucz'] : [],
+    'etykietaZrodla' => $etykietaZrodlaKlucza((string) ($kluczeZrodel['shadowserver_api']['klucz']['zrodlo'] ?? '')),
+    'poleSekret'  => 'mcs_shadowserver_api_secret',
+    'stanSekret'  => is_array($kluczeZrodel['shadowserver_api']['sekret'] ?? null) ? $kluczeZrodel['shadowserver_api']['sekret'] : [],
+    'labelSekret' => 'API Secret (HMAC)',
+    'placeholderSekret' => 'wklej API Secret z Shadowserver',
     'link'        => 'https://www.shadowserver.org/contact/',
     'linkTekst'   => 'Zgłoś dostęp (shadowserver.org/contact)',
-    'opisLinku'   => 'Darmowy klucz API dostaje subskrybent raportów po weryfikacji ASN. Secret (HMAC) ustaw w .env: mcs.shadowserver.apiSecret.',
+    'opisLinku'   => 'Darmowy klucz API dostaje subskrybent raportów po weryfikacji ASN. Oba pola zapisują się w panelu (WWW ma pierwszeństwo przed .env).',
     'labelPola'   => 'API Key',
     'placeholder' => 'wklej API Key z Shadowserver',
 ]) ?>

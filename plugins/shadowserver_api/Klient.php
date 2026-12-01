@@ -35,9 +35,9 @@ class Klient
     public static function fromOpcje(?callable $http = null): self
     {
         $key    = trim((string) \App\Libraries\OpcjeMcs::tekst('mcs.shadowserver.apiKey'));
-        $secret = trim((string) env('mcs.shadowserver.apiSecret', ''));
+        $secret = trim((string) \App\Libraries\OpcjeMcs::tekst('mcs.shadowserver.apiSecret'));
         if ($secret === '') {
-            $secret = trim((string) \App\Libraries\OpcjeMcs::tekst('mcs.shadowserver.apiSecret'));
+            $secret = trim((string) env('mcs.shadowserver.apiSecret', ''));
         }
         $t = \App\Libraries\OpcjeMcs::int('mcs.shadowserver.httpTimeout');
 
@@ -57,7 +57,7 @@ class Klient
     public function call(string $sciezka, array $payload = []): array
     {
         if (! $this->maKlucz()) {
-            return ['ok' => false, 'http_code' => 0, 'data' => null, 'blad' => 'brak klucza API (mcs.shadowserver.apiKey + apiSecret w .env)'];
+            return ['ok' => false, 'http_code' => 0, 'data' => null, 'blad' => 'brak klucza API (przycisk Klucz na karcie Shadowserver API: apiKey + apiSecret)'];
         }
         $body = json_encode($payload + ['apikey' => $this->apiKey], JSON_UNESCAPED_SLASHES) ?: '{}';
         $hmac = hash_hmac('sha256', $body, $this->apiSecret);

@@ -4,6 +4,9 @@ $ustawiony = (bool) ($stan['ustawiony'] ?? false);
 $skrot = (string) ($stan['skrot'] ?? '');
 $id = (string) ($id ?? 'modalKlucz');
 $pole = (string) ($pole ?? 'klucz');
+$poleSekret  = (string) ($poleSekret ?? '');
+$stanSekret  = is_array($stanSekret ?? null) ? $stanSekret : [];
+$labelSekret = (string) ($labelSekret ?? 'Sekret');
 ?>
 <div class="modal fade" id="<?= esc($id, 'attr') ?>" tabindex="-1" aria-labelledby="<?= esc($id, 'attr') ?>Label" aria-hidden="true">
     <div class="modal-dialog">
@@ -45,6 +48,27 @@ $pole = (string) ($pole ?? 'klucz');
                     </button>
                 </div>
                 <div class="form-text">Puste pole usuwa klucz z panelu.</div>
+                <?php if ($poleSekret !== ''): ?>
+                    <label class="form-label mt-3" for="<?= esc($poleSekret, 'attr') ?>"><?= esc($labelSekret) ?></label>
+                    <div class="input-group">
+                        <input type="password" class="form-control font-monospace" id="<?= esc($poleSekret, 'attr') ?>"
+                               name="<?= esc($poleSekret, 'attr') ?>" autocomplete="off"
+                               placeholder="<?= esc((string) ($placeholderSekret ?? ''), 'attr') ?>">
+                        <button type="button" class="btn btn-outline-secondary" data-sekret-toggle="<?= esc($poleSekret, 'attr') ?>"
+                                title="Pokaż / ukryj" aria-label="Pokaż lub ukryj sekret">
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="form-text">
+                        <?php if ((bool) ($stanSekret['ustawiony'] ?? false)): ?>
+                            Sekret ustawiony (<?= esc((string) ($stanSekret['zrodlo'] ?? '')) ?>):
+                            <code><?= esc((string) ($stanSekret['skrot'] ?? '')) ?></code>.
+                        <?php else: ?>
+                            Brak sekretu.
+                        <?php endif; ?>
+                        Puste pole usuwa sekret z panelu (wraca wartość z .env, jeśli jest).
+                    </div>
+                <?php endif; ?>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>

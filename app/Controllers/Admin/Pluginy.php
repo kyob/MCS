@@ -46,10 +46,12 @@ class Pluginy extends BaseController
             'poZapisie' => 'Uruchom „Pobierz teraz”.',
         ],
         'shadowserver_api' => [
-            'opcja'     => 'mcs.shadowserver.apiKey',
-            'pole'      => 'mcs_shadowserver_api_key',
-            'nazwa'     => 'Shadowserver API',
-            'poZapisie' => 'Dodaj też mcs.shadowserver.apiSecret w .env na serwerze, potem „Pobierz teraz”.',
+            'opcja'       => 'mcs.shadowserver.apiKey',
+            'pole'        => 'mcs_shadowserver_api_key',
+            'opcjaSekret' => 'mcs.shadowserver.apiSecret',
+            'poleSekret'  => 'mcs_shadowserver_api_secret',
+            'nazwa'       => 'Shadowserver API',
+            'poZapisie'   => 'Po zapisaniu klucza i sekretu użyj „Pobierz teraz”. Jeśli oba są też w .env, wartość z panelu ma pierwszeństwo.',
         ],
     ];
 
@@ -77,7 +79,10 @@ class Pluginy extends BaseController
             ],
             'kluczeZrodel' => [
                 'greynoise' => $this->stanKlucza('mcs.greynoise.apiKey'),
-                'shadowserver_api' => $this->stanKlucza('mcs.shadowserver.apiKey'),
+                'shadowserver_api' => [
+                    'klucz'  => $this->stanKlucza('mcs.shadowserver.apiKey'),
+                    'sekret' => $this->stanKlucza('mcs.shadowserver.apiSecret'),
+                ],
                 'urlhaus'   => $this->stanKlucza('mcs.urlhaus.authKey'),
                 'threatfox' => $this->stanKlucza('mcs.threatfox.authKey'),
             ],
@@ -228,13 +233,21 @@ class Pluginy extends BaseController
         }
 
         $klucz = trim((string) $this->request->getPost($def['pole']));
+        $doZapisu = [$def['opcja'] => $klucz];
+        $sekret   = null;
+        if (isset($def['opcjaSekret'], $def['poleSekret'])) {
+            $sekret     = trim((string) $this->request->getPost($def['poleSekret']));
+            $doZapisu[$def['opcjaSekret']] = $sekret;
+        }
         $wynik = OpcjeMcs::zapisz(
             model(UstawieniaModel::class),
-            [$def['opcja'] => $klucz],
+            $doZapisu,
         );
 
         if (! $wynik['ok']) {
-            $blad = $wynik['bledy'][$def['opcja']] ?? ($wynik['bledy']['_'] ?? 'Nie udało się zapisać klucza.');
+            $blad = $wynik['bledy'][$def['opcja']]
+                ?? $wynik['bledy'][$def['opcjaSekret'] ?? '']
+                ?? ($wynik['bledy']['_'] ?? 'Nie udało się zapisać klucza.');
             if ($blad === 'nieprawidłowy format tokenu') {
                 $blad = 'Klucz ma mieć od 8 do 256 znaków, bez spacji.';
             }
@@ -249,10 +262,14 @@ class Pluginy extends BaseController
                 'Usunięto klucz ' . $nazwa . ' z panelu. Jeśli jest w pliku .env, wraca ten z pliku.',
             );
         }
+        $komunikat = 'Zapisano klucz ' . $nazwa . '.';
+        if ($sekret !== null) {
+            $komunikat .= $sekret !== '' ? ' Sekret też zapisany.' : ' Sekret usunięty z panelu (wraca wartość z .env, jeśli jest).';
+        }
 
         return redirect()->to('/admin/pluginy')->with(
             'komunikat',
-            'Zapisano klucz ' . $nazwa . '. ' . $def['poZapisie'],
+            $komunikat . ' ' . $def['poZapisie'],
         );
     }
 

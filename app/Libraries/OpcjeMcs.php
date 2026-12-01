@@ -403,7 +403,7 @@ final class OpcjeMcs
             'typ'      => 'secret',
             'domyslna' => '',
             'wzorzec'  => '/^\S{8,256}$/',
-            'opis'     => 'Edycja: Wtyczki źródeł → Shadowserver API → Klucz. Secret (HMAC) tylko w .env: mcs.shadowserver.apiSecret.',
+            'opis'     => 'Edycja: Wtyczki źródeł → Shadowserver API → Klucz. Wartość z panelu ma pierwszeństwo przed .env.',
         ];
         $d['mcs.shadowserver.apiSecret'] = [
             'grupa'    => 'Shadowserver API',
@@ -411,7 +411,7 @@ final class OpcjeMcs
             'typ'      => 'secret',
             'domyslna' => '',
             'wzorzec'  => '/^\S{8,256}$/',
-            'opis'     => 'Tylko .env (mcs.shadowserver.apiSecret) — sekret nie edytowalny z WWW.',
+            'opis'     => 'Edycja: Wtyczki źródeł → Shadowserver API → Klucz (pole „API Secret”). Puste w panelu = wartość z .env. WWW ma pierwszeństwo.',
         ];
         $d['mcs.greynoise.cacheTtl']      = $ttl('GreyNoise', 7 * self::DOBA);
         $d['mcs.greynoise.httpTimeout']   = $http('GreyNoise', 15, null)['timeout'];

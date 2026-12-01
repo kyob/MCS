@@ -79,7 +79,7 @@ class Plugin implements SourcePluginInterface
             'https',
             'HTTPS',
             [
-                PluginOpisPolaczenia::pozycja('Klucz API', $maKlucz ? 'ustawiony' : 'BRAK (mcs.shadowserver.apiKey + apiSecret)', $maKlucz, $maKlucz),
+                PluginOpisPolaczenia::pozycja('Klucz API', $maKlucz ? 'ustawiony' : 'BRAK (przycisk Klucz: apiKey + apiSecret)', $maKlucz, $maKlucz),
                 PluginOpisPolaczenia::pozycja('Wywołania', 'test/ping + raport scan (asn:ASN)', false, true),
                 PluginOpisPolaczenia::pozycja('Harmonogram', 'raz na 12 h', false, true),
             ],
