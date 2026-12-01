@@ -45,6 +45,12 @@ class Pluginy extends BaseController
             'nazwa'     => 'ThreatFox',
             'poZapisie' => 'Uruchom „Pobierz teraz”.',
         ],
+        'shadowserver_api' => [
+            'opcja'     => 'mcs.shadowserver.apiKey',
+            'pole'      => 'mcs_shadowserver_api_key',
+            'nazwa'     => 'Shadowserver API',
+            'poZapisie' => 'Dodaj też mcs.shadowserver.apiSecret w .env na serwerze, potem „Pobierz teraz”.',
+        ],
     ];
 
     public function index()

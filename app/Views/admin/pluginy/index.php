@@ -196,6 +196,7 @@
                                         'greynoise' => 'modalGreynoiseKlucz',
                                         'urlhaus'   => 'modalUrlhausKlucz',
                                         'threatfox' => 'modalThreatfoxKlucz',
+                                        'shadowserver_api' => 'modalShadowserverApiKlucz',
                                         default     => '',
                                     };
                                     ?>
@@ -338,6 +339,19 @@ $etykietaZrodlaKlucza = static function (string $zrodlo): string {
     'opisLinku'   => 'Załóż darmowe konto i skopiuj Auth-Key. Ten sam klucz działa dla URLhaus i ThreatFox.',
     'labelPola'   => 'Auth-Key',
     'placeholder' => 'wklej Auth-Key z abuse.ch',
+]) ?>
+<?= view('admin/pluginy/_modal_klucz', [
+    'id'          => 'modalShadowserverApiKlucz',
+    'tytul'       => 'API Key Shadowserver',
+    'zrodlo'      => 'shadowserver_api',
+    'pole'        => 'mcs_shadowserver_api_key',
+    'stan'        => is_array($kluczeZrodel['shadowserver_api'] ?? null) ? $kluczeZrodel['shadowserver_api'] : [],
+    'etykietaZrodla' => $etykietaZrodlaKlucza((string) ($kluczeZrodel['shadowserver_api']['zrodlo'] ?? '')),
+    'link'        => 'https://www.shadowserver.org/contact/',
+    'linkTekst'   => 'Zgłoś dostęp (shadowserver.org/contact)',
+    'opisLinku'   => 'Darmowy klucz API dostaje subskrybent raportów po weryfikacji ASN. Secret (HMAC) ustaw w .env: mcs.shadowserver.apiSecret.',
+    'labelPola'   => 'API Key',
+    'placeholder' => 'wklej API Key z Shadowserver',
 ]) ?>
 <script>
 (function () {
