@@ -26,7 +26,7 @@ final class WidocznoscWtyczek
             'ptr_check' => true, // PTR: czyste DNS, bez klucza
             'ripe_audit' => true, // RIPE DB + RIPEstat, bez klucza
             'siec_skan' => true, // własne gniazda, bez klucza
-            'shadowserver_api' => self::bezpiecznie(static fn (): bool => trim(OpcjeMcs::tekst('mcs.shadowserver.apiKey'), " \t\n\r\0\x0B'\"") !== ''),
+            'shadowserver_api' => self::bezpiecznie(static fn (): bool => \McsPluginy\shadowserver_api\Klient::fromOpcje()->maKlucz()),
         ];
     }
 

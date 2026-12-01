@@ -71,7 +71,7 @@ final class PluginyViewTest extends CIUnitTestCase
             ],
             'kluczeZrodel' => [
                 'greynoise' => ['ustawiony' => false, 'zrodlo' => 'domyslna', 'skrot' => ''],
-                'urlhaus'   => ['ustawiony' => true, 'zrodlo' => 'db', 'skrot' => 'ab12…99zz'],
+                'urlhaus'   => ['ustawiony' => true, 'zrodlo' => 'db', 'skrot' => 'ab12…99zz', 'wartosc' => 'PELNY-SEKRET-URLHAUS-123456'],
             ],
             'importy' => [
                 [
@@ -126,6 +126,10 @@ final class PluginyViewTest extends CIUnitTestCase
         $this->assertStringContainsString('https://auth.abuse.ch/', $html);
         $this->assertStringContainsString('brak klucza', $html);
         $this->assertStringContainsString('ab12…99zz', $html);
+        // Pełna wartość klucza nigdy nie trafia do HTML (tylko skrót); klucz z panelu ma checkbox usuwania.
+        $this->assertStringNotContainsString('PELNY-SEKRET-URLHAUS-123456', $html);
+        $this->assertStringContainsString('name="usun_mcs_urlhaus_key"', $html);
+        $this->assertStringNotContainsString('name="usun_mcs_greynoise_key"', $html);
         $this->assertStringContainsString('z panelu', $html);
 
         $this->assertStringContainsString('>Lp.</th>', $html);

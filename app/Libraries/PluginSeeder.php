@@ -63,7 +63,7 @@ class PluginSeeder
         [
             'zrodlo' => 'shadowserver_api',
             'nazwa'  => 'Shadowserver API',
-            'opis'   => 'Raporty Shadowserver API v2 (transform.shadowserver.org/api2, POST+HMAC2) dla własnego ASN — uzupełnienie importu IMAP. Wymaga darmowego klucza po rejestracji/w unlike weryfikacji ASN. Raz na 12 h. Wymaga klucza.',
+            'opis'   => 'Raporty Shadowserver API v2 (transform.shadowserver.org/api2, POST+HMAC2) dla własnego ASN — uzupełnienie importu IMAP. Wymaga darmowego klucza API i sekretu (po rejestracji i weryfikacji ASN). Raz na 12 h.',
         ],
         [
             'zrodlo' => 'siec_skan',

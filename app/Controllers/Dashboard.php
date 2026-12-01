@@ -200,7 +200,11 @@ class Dashboard extends BaseController
         $wierszCsv = static function (array $pola): string {
             $out = [];
             foreach ($pola as $p) {
-                $p     = str_replace(["\r", "\n"], ' ', (string) $p);
+                $p = str_replace(["\r", "\n"], ' ', (string) $p);
+                // CSV injection: komórka zaczynająca się od = + - @ (lub tab/CR) to formuła w Excelu.
+                if ($p !== '' && str_contains("=+-@\t", $p[0])) {
+                    $p = "'" . $p;
+                }
                 $out[] = '"' . str_replace('"', '""', $p) . '"';
             }
 

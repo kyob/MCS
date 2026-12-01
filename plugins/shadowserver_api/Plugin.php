@@ -8,7 +8,7 @@ use App\Models\PluginModel;
 use RuntimeException;
 
 /**
- * Plugin Shadowserver API v2 — raporty (scan) dla własnego ASN przez
+ * Plugin Shadowserver API v2 — raporty (reports/query) dla własnego ASN przez
  * transform.shadowserver.org/api2 (POST + HMAC2), jako uzupełnienie IMAP.
  * Wymaga klucza API (rejestracja + weryfikacja ASN w Shadowserver). Bez klucza: pominięte.
  */
@@ -80,7 +80,7 @@ class Plugin implements SourcePluginInterface
             'HTTPS',
             [
                 PluginOpisPolaczenia::pozycja('Klucz API', $maKlucz ? 'ustawiony' : 'BRAK (przycisk Klucz: apiKey + apiSecret)', $maKlucz, $maKlucz),
-                PluginOpisPolaczenia::pozycja('Wywołania', 'test/ping + raport scan (asn:ASN)', false, true),
+                PluginOpisPolaczenia::pozycja('Wywołania', 'test/ping + reports/query (asn, ostatnie 7 dni)', false, true),
                 PluginOpisPolaczenia::pozycja('Harmonogram', 'raz na 12 h', false, true),
             ],
         );

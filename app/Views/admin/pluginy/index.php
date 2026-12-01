@@ -207,8 +207,10 @@
                                             <i class="bi bi-key me-1" aria-hidden="true"></i>Klucz
                                         </button>
                                         <?php
-                                        $kluczUstawiony = $stanKlucza['ustawiony']
-                                            ?? (is_array($stanKlucza['klucz'] ?? null) ? (bool) ($stanKlucza['klucz']['ustawiony'] ?? false) : false);
+                                        // Źródło z kluczem i sekretem (shadowserver_api): oba muszą być ustawione.
+                                        $kluczUstawiony = isset($stanKlucza['klucz'])
+                                            ? ! empty($stanKlucza['klucz']['ustawiony']) && ! empty($stanKlucza['sekret']['ustawiony'])
+                                            : ! empty($stanKlucza['ustawiony']);
                                         ?>
                                         <?php if ($stanKlucza !== null && ! $kluczUstawiony): ?>
                                             <span class="badge text-bg-warning">brak klucza</span>
@@ -311,7 +313,6 @@ $etykietaZrodlaKlucza = static function (string $zrodlo): string {
     'zrodlo'      => 'greynoise',
     'pole'        => 'mcs_greynoise_key',
     'stan'        => is_array($kluczeZrodel['greynoise'] ?? null) ? $kluczeZrodel['greynoise'] : [],
-    'wartosc'     => (string) ($kluczeZrodel['greynoise']['wartosc'] ?? ''),
     'etykietaZrodla' => $etykietaZrodlaKlucza((string) ($kluczeZrodel['greynoise']['zrodlo'] ?? '')),
     'link'        => 'https://viz.greynoise.io/account',
     'linkTekst'   => 'Otwórz konto GreyNoise',
@@ -325,7 +326,6 @@ $etykietaZrodlaKlucza = static function (string $zrodlo): string {
     'zrodlo'      => 'urlhaus',
     'pole'        => 'mcs_urlhaus_key',
     'stan'        => is_array($kluczeZrodel['urlhaus'] ?? null) ? $kluczeZrodel['urlhaus'] : [],
-    'wartosc'     => (string) ($kluczeZrodel['urlhaus']['wartosc'] ?? ''),
     'etykietaZrodla' => $etykietaZrodlaKlucza((string) ($kluczeZrodel['urlhaus']['zrodlo'] ?? '')),
     'link'        => 'https://auth.abuse.ch/',
     'linkTekst'   => 'Otwórz auth.abuse.ch',
@@ -339,7 +339,6 @@ $etykietaZrodlaKlucza = static function (string $zrodlo): string {
     'zrodlo'      => 'threatfox',
     'pole'        => 'mcs_threatfox_key',
     'stan'        => is_array($kluczeZrodel['threatfox'] ?? null) ? $kluczeZrodel['threatfox'] : [],
-    'wartosc'     => (string) ($kluczeZrodel['threatfox']['wartosc'] ?? ''),
     'etykietaZrodla' => $etykietaZrodlaKlucza((string) ($kluczeZrodel['threatfox']['zrodlo'] ?? '')),
     'link'        => 'https://auth.abuse.ch/',
     'linkTekst'   => 'Otwórz auth.abuse.ch',
@@ -353,11 +352,9 @@ $etykietaZrodlaKlucza = static function (string $zrodlo): string {
     'zrodlo'      => 'shadowserver_api',
     'pole'        => 'mcs_shadowserver_api_key',
     'stan'        => is_array($kluczeZrodel['shadowserver_api']['klucz'] ?? null) ? $kluczeZrodel['shadowserver_api']['klucz'] : [],
-    'wartosc'     => (string) ($kluczeZrodel['shadowserver_api']['klucz']['wartosc'] ?? ''),
     'etykietaZrodla' => $etykietaZrodlaKlucza((string) ($kluczeZrodel['shadowserver_api']['klucz']['zrodlo'] ?? '')),
     'poleSekret'  => 'mcs_shadowserver_api_secret',
     'stanSekret'  => is_array($kluczeZrodel['shadowserver_api']['sekret'] ?? null) ? $kluczeZrodel['shadowserver_api']['sekret'] : [],
-    'wartoscSekret' => (string) ($kluczeZrodel['shadowserver_api']['sekret']['wartosc'] ?? ''),
     'labelSekret' => 'API Secret (HMAC)',
     'placeholderSekret' => 'wklej API Secret z Shadowserver',
     'link'        => 'https://www.shadowserver.org/contact/',

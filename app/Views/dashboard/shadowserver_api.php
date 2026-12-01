@@ -11,7 +11,7 @@ $fmtCzas  = static fn ($v): string => esc(\App\Libraries\CzasUi::wTekscie((strin
 
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
     <div>
-        <h1 class="h3 mb-1">Shadowserver API — raport scan (własny ASN)</h1>
+        <h1 class="h3 mb-1">Shadowserver API — raporty dla własnego ASN</h1>
         <p class="text-body-secondary mb-0">
             API v2 (transform.shadowserver.org/api2, POST + HMAC2), raz na 12 h. Uzupełnienie importu IMAP (shadowserver).
             <?php if ($stan !== []): ?>
@@ -35,7 +35,7 @@ $fmtCzas  = static fn ($v): string => esc(\App\Libraries\CzasUi::wTekscie((strin
     </div>
     <div class="card-body p-0">
         <?php if ($wiersze === []): ?>
-            <p class="text-body-secondary p-3 mb-0">Brak danych — ustaw klucz API (Wtyczki → Shadowserver API → Klucz + <code>mcs.shadowserver.apiSecret</code> w .env) i „Pobierz teraz”.</p>
+            <p class="text-body-secondary p-3 mb-0">Brak danych. Ustaw API Key i API Secret (Wtyczki → Shadowserver API → Klucz) i użyj „Pobierz teraz”.</p>
         <?php else: ?>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0 align-middle">

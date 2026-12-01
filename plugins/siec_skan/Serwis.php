@@ -153,7 +153,19 @@ class Serwis
     {
         $cidrMatcher = new CidrMatcher();
         $out         = [];
-        foreach (self::zakresyDoSkanu(OpcjeMcs::tekst('mcs.siecSkan.cidry'), $this->asMatcher->cidryIpv4()) as $n) {
+        $raw         = OpcjeMcs::tekst('mcs.siecSkan.cidry');
+        $nasze       = $this->asMatcher->cidryIpv4();
+        $zakresy     = self::zakresyDoSkanu($raw, $nasze);
+        if (preg_match('/(^|[\s,;])as($|[\s,;])/i', $raw) === 1) {
+            $pominiete = array_values(array_filter(
+                $nasze,
+                static fn (string $p): bool => str_contains($p, '.') && (int) (explode('/', $p)[1] ?? 32) < 21,
+            ));
+            if ($pominiete !== []) {
+                log_message('warning', 'siec_skan: pominięto prefixy AS z maską krótszą niż /21: ' . implode(', ', $pominiete) . '. Podaj je jako mniejsze CIDR-y.');
+            }
+        }
+        foreach ($zakresy as $n) {
             foreach ($cidrMatcher->enumerujIpv4($n) as $ip) {
                 $out[$ip] = $ip;
             }

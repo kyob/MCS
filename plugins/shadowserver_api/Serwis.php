@@ -5,13 +5,12 @@ namespace McsPluginy\shadowserver_api;
 use App\Libraries\BladUi;
 use App\Libraries\IncydentZapis;
 use App\Libraries\Siec\AsMatcher;
-use App\Libraries\ZapisBatch;
 use CodeIgniter\Database\BaseConnection;
 use Config\Database;
 
 /**
- * Przebieg pluginu shadowserver_api: raz na 12 h raport „scan” z Shadowserver API v2
- * dla własnego ASN (query asn:ASN). Wymaga klucza API — bez klucza status pominieto.
+ * Przebieg pluginu shadowserver_api: raz na 12 h reports/query z Shadowserver API v2
+ * dla własnego ASN (ostatnie 7 dni). Wymaga klucza API — bez klucza status pominieto.
  * Nowe wiersze → incydenty (zrodlo=shadowserver_api).
  */
 class Serwis
@@ -124,79 +123,93 @@ class Serwis
     }
 
     /**
-     * Upsert wierszy raportu + incydenty dla nowych (dedup ip|port|tag|timestamp).
+     * Zapis nowych wierszy raportu + incydenty (dedup ip|port|tag|timestamp).
+     * Dedup w pamięci i jednym SELECT-em; incydenty i wiersze w jednej transakcji,
+     * wiersz dostaje incydent_id po kluczu dedupu (nie po pozycji).
      *
      * @param list<array<string, mixed>> $wiersze
      */
     private function zapiszWiersze(int $teraz, array $wiersze): int
     {
-        $daneIncydenty = [];
-        $nowe = 0;
-        foreach ($wiersze as $w) {
-            $ip   = trim((string) ($w['ip'] ?? ''));
-            if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
-                continue;
-            }
-            $port = isset($w['port']) ? (int) $w['port'] : null;
-            $tag  = is_array($w['tag'] ?? null) ? implode(',', $w['tag']) : (string) ($w['tag'] ?? '');
-            $ts   = (string) ($w['timestamp'] ?? '');
-            $proto = isset($w['protocol']) ? (string) $w['protocol'] : null;
-            $typ  = (string) ($w['type'] ?? 'event');
-
-            $istnieje = $this->db->table('mcs_shadowserver_api_wiersze')
-                ->where('ip', $ip)->where('port', $port)->where('tag', $tag)->where('timestamp', $ts)
-                ->get()->getRowArray();
-            if ($istnieje !== null) {
-                continue;
-            }
-            $nowe++;
-            $this->db->table('mcs_shadowserver_api_wiersze')->insert([
-                'ip' => $ip, 'port' => $port, 'protocol' => $proto, 'tag' => $tag,
-                'timestamp' => $ts, 'pierwszy_raz' => self::fmt($teraz),
-                'payload_json' => json_encode($w, JSON_UNESCAPED_UNICODE),
-            ]);
-            $daneIncydenty[] = [
-                'zrodlo'           => self::ZRODLO,
-                'klucz_dedupu'     => self::ZRODLO . '|' . $ip . '|' . ($port ?? '-') . '|' . $tag . '|' . $ts,
-                'podmiot_typ'      => 'ip',
-                'podmiot'          => $ip,
-                'zaobserwowano_at' => self::fmt($teraz),
-                'waga'             => 'medium',
-                'wersja_wagi'      => 'v1',
-                'kategoria'        => 'shadowserver',
-                'tytul'            => mb_substr('Shadowserver ' . $typ . ': ' . $ip . ($port !== null ? ':' . $port : '') . ($tag !== '' ? ' [' . $tag . ']' : ''), 0, 255),
-                'payload'          => $w,
-            ];
-        }
-
-        if ($daneIncydenty === []) {
-            return 0;
-        }
-
-        $wyniki = $this->zapis->zapiszWiele($daneIncydenty);
-
-        $mapa = [];
-        $i    = 0;
+        /** @var array<string, array{wiersz: array<string, mixed>, incydent: array<string, mixed>}> $nowe */
+        $nowe = [];
         foreach ($wiersze as $w) {
             $ip = trim((string) ($w['ip'] ?? ''));
             if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
                 continue;
             }
-            $port = isset($w['port']) ? (int) $w['port'] : null;
-            $tagW = is_array($w['tag'] ?? null) ? implode(',', $w['tag']) : (string) ($w['tag'] ?? '');
-            $wiersz = $this->db->table('mcs_shadowserver_api_wiersze')
-                ->where('ip', $ip)->where('port', $port)->where('tag', $tagW)->where('timestamp', (string) ($w['timestamp'] ?? ''))
-                ->get()->getRowArray();
-            if (is_array($wiersz) && (int) ($wiersz['incydent_id'] ?? 0) === 0) {
-                $mapa[(int) $wiersz['id']] = $wyniki[$i]['incydent_id'];
+            $port  = isset($w['port']) && $w['port'] !== '' ? (int) $w['port'] : null;
+            $tag   = mb_substr(is_array($w['tag'] ?? null) ? implode(',', $w['tag']) : (string) ($w['tag'] ?? ''), 0, 64);
+            $ts    = mb_substr((string) ($w['timestamp'] ?? ''), 0, 32);
+            $proto = isset($w['protocol']) ? mb_substr((string) $w['protocol'], 0, 8) : null;
+            $typ   = (string) ($w['type'] ?? 'event');
+            $klucz = self::kluczDedupu($ip, $port, $tag, $ts);
+            if (isset($nowe[$klucz])) {
+                continue; // duplikat w tej samej odpowiedzi API
             }
-            $i++;
+            $nowe[$klucz] = [
+                'wiersz' => [
+                    'ip' => $ip, 'port' => $port, 'protocol' => $proto, 'tag' => $tag,
+                    'timestamp' => $ts, 'pierwszy_raz' => self::fmt($teraz),
+                    'payload_json' => json_encode($w, JSON_UNESCAPED_UNICODE),
+                ],
+                'incydent' => [
+                    'zrodlo'           => self::ZRODLO,
+                    'klucz_dedupu'     => $klucz,
+                    'podmiot_typ'      => 'ip',
+                    'podmiot'          => $ip,
+                    'zaobserwowano_at' => self::fmt($teraz),
+                    'waga'             => 'medium',
+                    'wersja_wagi'      => 'v1',
+                    'kategoria'        => 'shadowserver',
+                    'tytul'            => mb_substr('Shadowserver ' . $typ . ': ' . $ip . ($port !== null ? ':' . $port : '') . ($tag !== '' ? ' [' . $tag . ']' : ''), 0, 255),
+                    'payload'          => $w,
+                ],
+            ];
         }
-        foreach (array_chunk($mapa, 500, true) as $paczka) {
-            ZapisBatch::updateCaseWhereIn($this->db, 'mcs_shadowserver_api_wiersze', 'incydent_id', 'id', $paczka);
+        if ($nowe === []) {
+            return 0;
         }
 
-        return count($wyniki);
+        // Odrzuć wiersze już zapisane we wcześniejszych przebiegach (jeden SELECT na paczkę IP).
+        $ipki = array_values(array_unique(array_map(static fn (array $n): string => $n['wiersz']['ip'], $nowe)));
+        foreach (array_chunk($ipki, 500) as $paczka) {
+            $istniejace = $this->db->table('mcs_shadowserver_api_wiersze')
+                ->select('ip, port, tag, timestamp')
+                ->whereIn('ip', $paczka)
+                ->get()->getResultArray();
+            foreach ($istniejace as $r) {
+                unset($nowe[self::kluczDedupu(
+                    (string) $r['ip'],
+                    $r['port'] !== null ? (int) $r['port'] : null,
+                    (string) $r['tag'],
+                    (string) $r['timestamp'],
+                )]);
+            }
+        }
+        if ($nowe === []) {
+            return 0;
+        }
+
+        $this->db->transException(true)->transStart();
+        $wyniki = $this->zapis->zapiszWiele(array_values(array_column($nowe, 'incydent')));
+        $doWstawienia = [];
+        $i = 0;
+        foreach ($nowe as $n) {
+            $doWstawienia[] = $n['wiersz'] + ['incydent_id' => $wyniki[$i]['incydent_id'] ?? null];
+            $i++;
+        }
+        foreach (array_chunk($doWstawienia, 500) as $paczka) {
+            $this->db->table('mcs_shadowserver_api_wiersze')->insertBatch($paczka);
+        }
+        $this->db->transComplete();
+
+        return count($nowe);
+    }
+
+    public static function kluczDedupu(string $ip, ?int $port, string $tag, string $ts): string
+    {
+        return self::ZRODLO . '|' . $ip . '|' . ($port ?? '-') . '|' . $tag . '|' . $ts;
     }
 
     /** @return array<string, mixed> */

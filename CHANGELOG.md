@@ -16,9 +16,14 @@ Format wzorowany na [Keep a Changelog](https://keepachangelog.com/).
 - Licencja MIT, SECURITY.md, opis projektu w README.
 - Stary skan DNSBL (IP z LMS i AS) idzie raz na dobę (`mcs.dnsbl.skanLmsCoGodzin`), a nie przy każdym przebiegu crona.
 - Znaczek NEW dla IP widzianego pierwszy raz w MCS (okno `mcs.nowe.dni`, domyślnie 7 dni): listy IP, kolejka dnia, incydenty, `/ip/{ip}`. Filtr „Tylko NEW” na problematycznych IP i w kolejce.
+- Wtyczka `shadowserver_api`: raporty Shadowserver API v2 (`reports/query`, HMAC2) dla własnego ASN, raz na 12 h, widok `/dashboard/shadowserver-api`. API Key i API Secret wpisuje się w panelu (Wtyczki → Klucz) albo w `.env`.
+- Eksport CSV incydentów z bieżącymi filtrami (`/dashboard/incydenty/eksport.csv`, max 1000 wierszy).
+- `siec_skan`: opcja `mcs.siecSkan.cidry` przyjmuje słowo `AS` (wszystkie prefixy IPv4 własnego AS, maska /21–/32).
 
 ### Changed
 - Opis i metadane `composer.json` dla projektu MCS.
+- Modal Klucz w panelu wtyczek nie pokazuje już pełnej wartości klucza. Puste pole = bez zmian, usunięcie przez checkbox.
+- RIPEstat: domyślny timeout HTTP 30 s (opcja `mcs.ripestat.httpTimeout` w WWW), limit czasu POST enrichmentu na `/ip/{ip}` 180 s.
 
 ### Removed
 - Wtyczka `abusix` (płatna subskrypcja). Tabele `mcs_abusix_*` zostają w bazie.

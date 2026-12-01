@@ -222,7 +222,7 @@ class Pluginy extends BaseController
     }
 
     /**
-     * Klucz GreyNoise albo URLhaus z panelu. Puste pole usuwa wpis z bazy.
+     * Klucz (i opcjonalnie sekret) źródła z panelu. Puste pole = bez zmian; checkbox usun_<pole> usuwa wpis z bazy.
      */
     public function zapiszKluczZrodla()
     {
@@ -232,18 +232,31 @@ class Pluginy extends BaseController
             return redirect()->to('/admin/pluginy')->with('blad', 'To źródło nie ma klucza w panelu.');
         }
 
-        $klucz = trim((string) $this->request->getPost($def['pole']));
-        $doZapisu = [$def['opcja'] => $klucz];
-        $sekret   = null;
+        // Puste pole = bez zmian; checkbox usun_<pole> = usuń wpis z panelu (wraca .env).
+        $pola = [$def['opcja'] => ['pole' => $def['pole'], 'co' => 'klucz']];
         if (isset($def['opcjaSekret'], $def['poleSekret'])) {
-            $sekret     = trim((string) $this->request->getPost($def['poleSekret']));
-            $doZapisu[$def['opcjaSekret']] = $sekret;
+            $pola[$def['opcjaSekret']] = ['pole' => $def['poleSekret'], 'co' => 'sekret'];
         }
-        $wynik = OpcjeMcs::zapisz(
-            model(UstawieniaModel::class),
-            $doZapisu,
-        );
+        $doZapisu = [];
+        $zmiany   = [];
+        foreach ($pola as $opcja => $p) {
+            $wartosc = trim((string) $this->request->getPost($p['pole']));
+            $usun    = (string) $this->request->getPost('usun_' . $p['pole']) === '1';
+            if ($usun) {
+                $doZapisu[$opcja] = '';
+                $zmiany[]         = 'usunięto ' . $p['co'] . ' z panelu';
+            } elseif ($wartosc !== '') {
+                $doZapisu[$opcja] = $wartosc;
+                $zmiany[]         = 'zapisano ' . $p['co'];
+            }
+        }
 
+        $nazwa = $def['nazwa'];
+        if ($doZapisu === []) {
+            return redirect()->to('/admin/pluginy')->with('komunikat', $nazwa . ': bez zmian (puste pola).');
+        }
+
+        $wynik = OpcjeMcs::zapisz(model(UstawieniaModel::class), $doZapisu);
         if (! $wynik['ok']) {
             $blad = $wynik['bledy'][$def['opcja']]
                 ?? $wynik['bledy'][$def['opcjaSekret'] ?? '']
@@ -255,22 +268,14 @@ class Pluginy extends BaseController
             return redirect()->to('/admin/pluginy')->with('blad', $blad);
         }
 
-        $nazwa = $def['nazwa'];
-        if ($klucz === '') {
-            return redirect()->to('/admin/pluginy')->with(
-                'komunikat',
-                'Usunięto klucz ' . $nazwa . ' z panelu. Jeśli jest w pliku .env, wraca ten z pliku.',
-            );
-        }
-        $komunikat = 'Zapisano klucz ' . $nazwa . '.';
-        if ($sekret !== null) {
-            $komunikat .= $sekret !== '' ? ' Sekret też zapisany.' : ' Sekret usunięty z panelu (wraca wartość z .env, jeśli jest).';
+        $komunikat = $nazwa . ': ' . implode(', ', $zmiany) . '.';
+        if (in_array('', $doZapisu, true)) {
+            $komunikat .= ' Jeśli wartość jest w pliku .env, wraca ta z pliku.';
+        } else {
+            $komunikat .= ' ' . $def['poZapisie'];
         }
 
-        return redirect()->to('/admin/pluginy')->with(
-            'komunikat',
-            $komunikat . ' ' . $def['poZapisie'],
-        );
+        return redirect()->to('/admin/pluginy')->with('komunikat', $komunikat);
     }
 
     /**
@@ -284,7 +289,6 @@ class Pluginy extends BaseController
             'ustawiony' => $odczyt['wartosc'] !== '',
             'zrodlo'    => $odczyt['zrodlo'],
             'skrot'     => OpcjeMcs::skrotSekretu($odczyt['wartosc']),
-            'wartosc'   => $odczyt['wartosc'],
         ];
     }
 
