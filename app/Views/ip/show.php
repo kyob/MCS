@@ -901,17 +901,32 @@ window.mcsZapytaj = function (btn, url) {
     });
 };
 // Stan ładowania sekcji wyniku: spinner w boxie, gdy dane jeszcze nie przyszły.
+// Nie podmienia innerHTML: pola wyniku (np. #rs-asn) muszą istnieć, gdy przyjdzie odpowiedź.
+// Klasa .mcs-laduje ukrywa dzieci boksu przez CSS (atrybuty hidden zostają nietknięte), spinner jest nakładką.
+(function () {
+    if (document.getElementById('mcs-laduje-css')) return;
+    var st = document.createElement('style');
+    st.id = 'mcs-laduje-css';
+    st.textContent = '.mcs-laduje > :not(.mcs-ladowanie) { display: none !important; }';
+    document.head.appendChild(st);
+})();
 window.mcsLadowanieBox = function (boxId, on) {
     var box = document.getElementById(boxId);
     if (!box) return;
+    var spinner = box.querySelector(':scope > .mcs-ladowanie');
     if (on) {
-        box.dataset.staryHtml = box.innerHTML;
+        if (!spinner) {
+            spinner = document.createElement('div');
+            spinner.className = 'mcs-ladowanie d-flex align-items-center gap-2 text-body-secondary py-2';
+            spinner.setAttribute('role', 'status');
+            spinner.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Ładowanie…';
+            box.prepend(spinner);
+        }
+        box.classList.add('mcs-laduje');
         box.hidden = false;
-        box.innerHTML = '<div class="d-flex align-items-center gap-2 text-body-secondary py-2" role="status">'
-            + '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Ładowanie…</div>';
-    } else if (box.dataset.staryHtml !== undefined) {
-        box.innerHTML = box.dataset.staryHtml;
-        delete box.dataset.staryHtml;
+    } else {
+        if (spinner) spinner.remove();
+        box.classList.remove('mcs-laduje');
     }
 };
 // #435: stan ładowania przycisku enrichment — spinner + tekst „Sprawdzam…” + aria-busy.
