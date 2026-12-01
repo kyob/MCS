@@ -366,6 +366,11 @@ class Ip extends BaseController
         $ip     = trim($ip);
         $serwis = $this->nowySerwis($klasa);
 
+        if ($this->request->is('post')) {
+            // wiele wywołań API (np. RIPEstat whois potrafi trwać >10 s) — podnieś limit czasu tego requestu
+            set_time_limit(180);
+        }
+
         if (! $this->request->is('post')) {
             if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
                 return $this->odpowiedzZCsrf()->setStatusCode(400)->setJSON([

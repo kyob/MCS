@@ -41,7 +41,10 @@ class RipestatClient
     public static function fromEnv(?callable $http = null): self
     {
         $baza = trim((string) env('mcs.ripestat.baza', self::BAZA));
-        $t    = (int) env('mcs.ripestat.httpTimeout', 10);
+        $t    = \App\Libraries\OpcjeMcs::int('mcs.ripestat.httpTimeout');
+        if ($t <= 0) {
+            $t = (int) env('mcs.ripestat.httpTimeout', 30);
+        }
 
         return new self($baza !== '' ? $baza : self::BAZA, $t, $http);
     }

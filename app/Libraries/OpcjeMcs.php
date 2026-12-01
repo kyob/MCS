@@ -146,7 +146,7 @@ final class OpcjeMcs
         $d['mcs.spamrats.cacheTtl'] = $ttl('SpamRats', self::DOBA);
 
         $d['mcs.ripestat.cacheTtl']    = $ttl('RIPEstat', self::DOBA);
-        $d['mcs.ripestat.httpTimeout'] = $http('RIPEstat', 10, null)['timeout'];
+        $d['mcs.ripestat.httpTimeout'] = $http('RIPEstat', 30, 10)['timeout'];
 
         $takNie = ['tak', 'nie'];
         $d['mcs.dnsbl.listaUceprotect'] = [
