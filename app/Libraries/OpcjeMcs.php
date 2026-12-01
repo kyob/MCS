@@ -62,10 +62,10 @@ final class OpcjeMcs
             'opis'     => 'Wtyczka ripe_audit audytuje obiekty RIPE tego AS (inetnum/route/ROA/abuse-c). Puste = mcs.as.asn.',
         ];
         $d['mcs.siecSkan.cidry'] = [
-            'grupa' => 'Sieć / AS', 'etykieta' => 'Skan narażonych usług — zakresy CIDR (oddzielone przecinkiem)', 'typ' => 'text?', 'domyslna' => '',
-            'wzorzec'  => '/^[0-9a-fA-F:.,\/\s]+$/',
-            'blad_wzorzec' => 'lista CIDR IPv4 oddzielonych przecinkami (np. 91.231.70.0/24), maska /21–/32, tylko własny AS',
-            'opis'     => 'Puste = skan wyłączony. Skanowane porty: 53 (open resolver), 25 (open relay), 123/udp (monlist), 161/udp (SNMP public), 6379, 11211.',
+            'grupa' => 'Sieć / AS', 'etykieta' => 'Skan narażonych usług — zakresy CIDR lub „AS” (cały własny AS)', 'typ' => 'text?', 'domyslna' => '',
+            'wzorzec'  => '/^(AS|[0-9a-fA-F:.,\/\s])+$/i',
+            'blad_wzorzec' => 'lista CIDR IPv4 (np. 91.231.70.0/24) lub „AS” = wszystkie prefixy własnego AS; maska /21–/32, tylko własny AS',
+            'opis'     => 'Puste = skan wyłączony. „AS” = wszystkie prefixy IPv4 z „ASN globalny”. Skanowane porty: 53 (open resolver), 25 (open relay), 123/udp (monlist), 161/udp (SNMP public), 6379, 11211.',
         ];
         $d['mcs.siecSkan.coGodzin'] = [
             'grupa' => 'Sieć / AS', 'etykieta' => 'Skan narażonych usług — co N godzin', 'typ' => 'int', 'domyslna' => '12', 'min' => 1, 'max' => 168,

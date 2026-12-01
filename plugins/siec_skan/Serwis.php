@@ -151,41 +151,73 @@ class Serwis
      */
     private function ipZZakresow(): array
     {
-        $raw = trim(OpcjeMcs::tekst('mcs.siecSkan.cidry'));
-        if ($raw === '') {
-            return [];
-        }
         $cidrMatcher = new CidrMatcher();
-        $nasze       = $this->asMatcher->cidryIpv4();
-        $out = [];
-        foreach (preg_split('/[\s,;]+/', $raw) ?: [] as $cz) {
-            if ($cz === '') {
-                continue;
-            }
-            $n = DnsblNarzedzia::normalizujCidr($cz);
-            if ($n === null) {
-                continue;
-            }
-            $maska = (int) explode('/', $n)[1];
-            if ($maska < 21 || $maska > 32) {
-                continue;
-            }
-            $nasz = false;
-            foreach ($nasze as $p) {
-                if (DnsblNarzedzia::cidrZawieraCidr($p, $n)) {
-                    $nasz = true;
-                    break;
-                }
-            }
-            if (! $nasz) {
-                continue;
-            }
+        $out         = [];
+        foreach (self::zakresyDoSkanu(OpcjeMcs::tekst('mcs.siecSkan.cidry'), $this->asMatcher->cidryIpv4()) as $n) {
             foreach ($cidrMatcher->enumerujIpv4($n) as $ip) {
                 $out[$ip] = $ip;
             }
         }
 
         return array_values($out);
+    }
+
+    /**
+     * CIDR-y do skanu z surowej opcji mcs.siecSkan.cidry: słowo „AS” = wszystkie prefixy
+     * własnego AS, inaczej pojedyncze CIDR-y — tylko IPv4, maska /21–/32, tylko zawarte
+     * w prefixach własnego AS.
+     *
+     * @param list<string> $naszeCidry prefixy IPv4 własnego AS
+     *
+     * @return list<string>
+     */
+    public static function zakresyDoSkanu(string $raw, array $naszeCidry): array
+    {
+        $raw = trim($raw);
+        if ($raw === '') {
+            return [];
+        }
+        $zakresy = [];
+        foreach (preg_split('/[\s,;]+/', $raw) ?: [] as $cz) {
+            if ($cz === '') {
+                continue;
+            }
+            if (strcasecmp($cz, 'AS') === 0) {
+                foreach ($naszeCidry as $p) {
+                    $zakresy[$p] = true;
+                }
+                continue;
+            }
+            $n = DnsblNarzedzia::normalizujCidr($cz);
+            if ($n === null) {
+                continue;
+            }
+            $nasz = false;
+            foreach ($naszeCidry as $p) {
+                if (DnsblNarzedzia::cidrZawieraCidr($p, $n)) {
+                    $nasz = true;
+                    break;
+                }
+            }
+            if ($nasz) {
+                $zakresy[$n] = true;
+            }
+        }
+
+        $out = [];
+        foreach (array_keys($zakresy) as $n) {
+            $czesci = explode('/', $n);
+            if (filter_var($czesci[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+                continue; // IPv6 nie skanujemy
+            }
+            $maska = (int) ($czesci[1] ?? 32);
+            if ($maska < 21 || $maska > 32) {
+                continue;
+            }
+            $out[] = $n;
+        }
+
+        return $out;
     }
 
     /**

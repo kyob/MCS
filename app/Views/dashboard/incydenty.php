@@ -12,6 +12,7 @@ $badgeWaga = static function (string $waga): string {
     };
 };
 $listaTotal  = (int) ($listaTotal ?? 0);
+$queryEksport = (string) ($queryEksport ?? '');
 $pagerQuery  = ['okno', 'zrodlo', 'ip', 'waga', 'min_zrodel', 'kategoria', 'port', 'cidr', 'podsiec'];
 $asAsn       = (int) ($asAsn ?? \App\Libraries\Siec\AsMatcher::asn());
 ?>
@@ -41,6 +42,11 @@ $asAsn       = (int) ($asAsn ?? \App\Libraries\Siec\AsMatcher::asn());
                 <?= esc((string) $filtrCidrEfekt) ?>
             </span>
         <?php endif; ?>
+        <a class="btn btn-sm btn-outline-primary"
+           href="<?= site_url('dashboard/incydenty/eksport.csv' . ($queryEksport !== '' ? '?' . $queryEksport : '')) ?>"
+           title="Eksport bieżących filtrów do CSV (max 1000 wierszy)">
+            <i class="bi bi-download me-1" aria-hidden="true"></i>CSV
+        </a>
     </div>
 </div>
 

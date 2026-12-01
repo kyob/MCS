@@ -9,6 +9,7 @@ $routes->get('dashboard', 'Dashboard::index');
 $routes->get('dashboard/problematyczne-ip', 'Dashboard::problematyczneIp');
 $routes->get('dashboard/kolejka', 'Dashboard::kolejka');
 $routes->get('dashboard/incydenty', 'Dashboard::incydenty');
+$routes->get('dashboard/incydenty/eksport.csv', 'Dashboard::incydentyEksportCsv');
 $routes->get('dashboard/speedtest', 'Dashboard::speedtest');
 $routes->get('dashboard/dnsbl', 'Dashboard::dnsbl');
 $routes->post('dashboard/dnsbl/skan', 'Dashboard::dnsblSkan');

@@ -1,5 +1,6 @@
 <?php
 
+use McsPluginy\siec_skan\Serwis;
 use McsPluginy\siec_skan\SkanerUslug;
 use CodeIgniter\Test\CIUnitTestCase;
 
@@ -59,5 +60,33 @@ final class SiecSkanTest extends CIUnitTestCase
         $wynik = $s->skanujIp('91.231.70.10');
 
         $this->assertArrayHasKey('ntp_monlist', $wynik);
+    }
+
+    public function testZakresyDoSkanuAsRozwijaPrefixyWlasnegoAsBezIpv6(): void
+    {
+        $nasze = ['91.231.70.0/23', '176.97.24.0/21', '2a0f:1700::/29'];
+        $wynik = Serwis::zakresyDoSkanu('AS', $nasze);
+        sort($wynik);
+
+        $this->assertSame(['176.97.24.0/21', '91.231.70.0/23'], $wynik);
+        // pisownia małą literą też działa
+        $wynik2 = Serwis::zakresyDoSkanu('as', $nasze);
+        sort($wynik2);
+        $this->assertSame($wynik, $wynik2);
+    }
+
+    public function testZakresyDoSkanuCidrTylkoWlasnyAsIMaska(): void
+    {
+        $nasze = ['91.231.70.0/23'];
+
+        $this->assertSame(['91.231.70.0/24'], Serwis::zakresyDoSkanu('91.231.70.0/24', $nasze));
+        $this->assertSame(['91.231.70.0/24', '91.231.71.0/24'], Serwis::zakresyDoSkanu('91.231.70.0/24, 91.231.71.0/24', $nasze));
+        $this->assertSame([], Serwis::zakresyDoSkanu('8.8.8.0/24', $nasze));      // obcy AS
+        $this->assertSame([], Serwis::zakresyDoSkanu('91.231.64.0/20', $nasze));   // maska < /21
+        $this->assertSame([], Serwis::zakresyDoSkanu('', $nasze));                 // puste = wyłączone
+        // „AS” + CIDR: oba zakresy przechodzą (dedup IP dzieje się przy enumeracji)
+        $mix = Serwis::zakresyDoSkanu('AS, 91.231.70.0/24', $nasze);
+        sort($mix);
+        $this->assertSame(['91.231.70.0/23', '91.231.70.0/24'], $mix);
     }
 }

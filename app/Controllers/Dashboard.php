@@ -180,6 +180,58 @@ class Dashboard extends BaseController
     }
 
     /**
+     * Eksport CSV ostatnich incydentów z aktualnymi filtrami (max 1000 wierszy).
+     */
+    public function incydentyEksportCsv()
+    {
+        $ctx     = $this->przygotujKontekst();
+        $filtry  = $ctx['filtry'];
+        $wiersze = model(IncydentModel::class)->ostatnieIncydenty(
+            $filtry['okno'],
+            $filtry['zrodlo'],
+            $filtry['ip'],
+            $filtry['minWaga'],
+            1000,
+            $ctx['akceptujIp'],
+            $filtry['kategoria'],
+            $filtry['port'],
+        );
+
+        $wierszCsv = static function (array $pola): string {
+            $out = [];
+            foreach ($pola as $p) {
+                $p     = str_replace(["\r", "\n"], ' ', (string) $p);
+                $out[] = '"' . str_replace('"', '""', $p) . '"';
+            }
+
+            return implode(';', $out) . "\n";
+        };
+
+        $csv  = "\xEF\xBB\xBF"; // BOM dla Excela
+        $csv .= $wierszCsv(['ostatnio_widziane', 'podmiot_typ', 'ip', 'waga', 'zrodlo', 'kategoria', 'port', 'protokol', 'tytul', 'payload']);
+        foreach ($wiersze as $w) {
+            $payload = $w['payload'] ?? null;
+            $csv .= $wierszCsv([
+                $w['ostatnio_widziane'] ?? '',
+                $w['podmiot_typ'] ?? '',
+                $w['podmiot'] ?? '',
+                $w['waga'] ?? '',
+                $w['zrodlo'] ?? '',
+                $w['kategoria'] ?? '',
+                $w['port'] ?? '',
+                $w['protokol'] ?? '',
+                $w['tytul'] ?? '',
+                is_string($payload) ? $payload : (string) json_encode($payload),
+            ]);
+        }
+
+        return $this->response
+            ->setHeader('Content-Type', 'text/csv; charset=utf-8')
+            ->setHeader('Content-Disposition', 'attachment; filename="incydenty-' . gmdate('Ymd-His') . '.csv"')
+            ->setBody($csv);
+    }
+
+    /**
      * Agregaty Speedtest /24 — enrichment poza indeksem/badge.
      * Filtry: okno, progi Mb/s (wysycenie), CIDR contains, sort, tylko AS, wszystkie pomiary.
      */
