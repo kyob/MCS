@@ -47,6 +47,8 @@ final class LayoutNavTest extends CIUnitTestCase
 
         $this->assertStringContainsString('dropdown-toggle', $html);
         $this->assertStringContainsString('Przegląd', $html);
+        $this->assertStringContainsString('Zdrowie AS', $html);
+        $this->assertStringContainsString('dashboard/zdrowie-as', $html);
         $this->assertStringContainsString('Kolejka dnia', $html);
         $this->assertStringContainsString('dashboard/kolejka', $html);
         $this->assertStringContainsString('Problematyczne IP', $html);

@@ -10,6 +10,7 @@ use App\Libraries\KontekstIp;
 use App\Libraries\OpcjeMcs;
 use App\Libraries\Siec\AsMatcher;
 use App\Libraries\Siec\RevDns;
+use App\Libraries\ZdrowieAs;
 use App\Models\IncydentModel;
 use App\Models\ObserwacjaModel;
 use CodeIgniter\HTTP\RedirectResponse;
@@ -72,6 +73,26 @@ class Dashboard extends BaseController
                 'trendy' => $trendy,
             ],
         )));
+    }
+
+    /**
+     * Higiena AS — agregat istniejących mcs_*_stan (+ Spoofer / Speedtest).
+     */
+    public function zdrowieAs()
+    {
+        $wynik = ['agregat' => ['krytyczne' => 0, 'uwaga' => 0, 'ok' => 0, 'brak_danych' => 0], 'osie' => []];
+        $blad  = null;
+        try {
+            $wynik = (new ZdrowieAs())->ocen();
+        } catch (\Throwable $e) {
+            $blad = 'Nie udało się ocenić zdrowia AS: ' . mb_substr($e->getMessage(), 0, 200);
+        }
+
+        return view('dashboard/zdrowie_as', $this->daneWidoku('zdrowie-as', [
+            'blad'    => $blad,
+            'agregat' => $wynik['agregat'],
+            'osie'    => $wynik['osie'],
+        ]));
     }
 
     public function problematyczneIp()
@@ -1197,6 +1218,7 @@ class Dashboard extends BaseController
             'ripe_audit'        => 'RIPE audyt — MCS',
             'siec_skan'         => 'Skan usług sieci — MCS',
             'shadowserver_api'  => 'Shadowserver API — MCS',
+            'zdrowie-as'        => 'Zdrowie AS — MCS',
             default             => 'Przegląd — MCS',
         };
 

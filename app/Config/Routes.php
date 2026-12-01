@@ -6,6 +6,7 @@ use CodeIgniter\Router\RouteCollection;
 
 $routes->get('/', 'Dashboard::index');
 $routes->get('dashboard', 'Dashboard::index');
+$routes->get('dashboard/zdrowie-as', 'Dashboard::zdrowieAs');
 $routes->get('dashboard/problematyczne-ip', 'Dashboard::problematyczneIp');
 $routes->get('dashboard/kolejka', 'Dashboard::kolejka');
 $routes->get('dashboard/incydenty', 'Dashboard::incydenty');

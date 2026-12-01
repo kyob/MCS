@@ -14,6 +14,7 @@ Panel i zbieracz zgłoszeń o reputacji sieci dla małego ISP. MCS zbiera zgłos
 - Importuje IOC abuse.ch ThreatFox (`ip` i `ip:port`); trafienie w adresie własnej sieci tworzy incydenty — `/dashboard/threatfox`.
 - Agreguje raporty speedtest Ookla Servers reporting per /24 (IPv4) i /48 (IPv6) — `/dashboard/speedtest`.
 - Łączy dane w incydenty z wagą i deduplikacją, z widokiem per IP (`/ip/{adres}`) i enrichmentem (AbuseIPDB, DNSBL, GreyNoise, Ismalicious, SpamRats, LMS).
+- Składa higienę AS (RPKI, RIPE, PTR, skan usług, GenieACS CVE, IODA, Spamhaus DROP, ThreatFox, Spoofer `received`) w `/dashboard/zdrowie-as` — bez Speedtest (anonimizacja).
 - Udostępnia API badge dla LMS+ (token), API enrichment (`api/enrichment/{zrodlo}?ip=`) oraz panel z logowaniem i rolami.
 
 ## Wtyczki źródeł

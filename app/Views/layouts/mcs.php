@@ -45,7 +45,11 @@ $wtyczkiMenu = $wtyczkiMenu
         <div class="collapse navbar-collapse" id="mcsNavbar">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                 <?php
-                $navDashboard = in_array($nav, ['dashboard', 'kolejka', 'problematyczne-ip', 'incydenty', 'speedtest', 'dnsbl', 'spamhaus', 'threatfox', 'ioda', 'rpki'], true);
+                $navDashboard = in_array($nav, [
+                    'dashboard', 'zdrowie-as', 'kolejka', 'problematyczne-ip', 'incydenty',
+                    'speedtest', 'dnsbl', 'spamhaus', 'threatfox', 'genieacs', 'ioda', 'rpki',
+                    'ptr_check', 'ripe_audit', 'siec_skan', 'shadowserver_api',
+                ], true);
                 ?>
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle<?= $navDashboard ? ' active' : '' ?>"
@@ -57,6 +61,10 @@ $wtyczkiMenu = $wtyczkiMenu
                         <li>
                             <a class="dropdown-item<?= $nav === 'dashboard' ? ' active' : '' ?>"
                                href="<?= site_url('/') ?>">Przegląd</a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item<?= $nav === 'zdrowie-as' ? ' active' : '' ?>"
+                               href="<?= site_url('dashboard/zdrowie-as') ?>">Zdrowie AS</a>
                         </li>
                         <li>
                             <a class="dropdown-item<?= $nav === 'kolejka' ? ' active' : '' ?>"
