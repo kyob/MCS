@@ -70,7 +70,7 @@ $statusBadge = static function (string $s): string {
                         <td class="text-nowrap">
                             <form method="post" action="<?= site_url('dashboard/ptr/odswiez/' . rawurlencode((string) $r['ip'])) ?>" class="d-inline">
                                 <?= csrf_field() ?>
-                                <button type="submit" class="btn btn-sm btn-outline-secondary py-0" title="Sprawdź teraz ten adres (PTR + forward)">↻ odśwież</button>
+                                <button type="submit" class="btn btn-sm btn-outline-secondary px-2 py-0 lh-1" title="Sprawdź teraz ten adres (PTR + forward)" aria-label="Odśwież <?= esc((string) $r['ip']) ?>">↻</button>
                             </form>
                         </td>
                     </tr>
