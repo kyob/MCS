@@ -71,6 +71,7 @@ class Pluginy extends BaseController
             ],
             'kluczeZrodel' => [
                 'greynoise' => $this->stanKlucza('mcs.greynoise.apiKey'),
+                'shadowserver_api' => $this->stanKlucza('mcs.shadowserver.apiKey'),
                 'urlhaus'   => $this->stanKlucza('mcs.urlhaus.authKey'),
                 'threatfox' => $this->stanKlucza('mcs.threatfox.authKey'),
             ],

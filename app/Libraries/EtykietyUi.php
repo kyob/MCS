@@ -32,6 +32,7 @@ class EtykietyUi
         'ptr_check'          => 'PTR/reverse DNS',
         'ripe_audit'         => 'RIPE audyt',
         'siec_skan'          => 'Skan usług sieci',
+        'shadowserver_api'   => 'Shadowserver API',
         'torvpn'             => 'Tor/VPN listy',
     ];
 

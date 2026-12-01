@@ -692,6 +692,35 @@ class Dashboard extends BaseController
         ]));
     }
 
+    public function shadowserverApi()
+    {
+        $blad = null;
+        $wiersze = [];
+        $stan = null;
+        $historia = [];
+        try {
+            $db = db_connect();
+            $wiersze = $db->table('mcs_shadowserver_api_wiersze')
+                ->orderBy('pierwszy_raz', 'DESC')
+                ->limit(500)
+                ->get()->getResultArray();
+            $stan = $db->table('mcs_shadowserver_api_stan')->where('id', 1)->get()->getRowArray() ?: null;
+            $historia = $db->table('mcs_shadowserver_api_historia')
+                ->orderBy('started_at', 'DESC')
+                ->limit(50)
+                ->get()->getResultArray();
+        } catch (\Throwable $e) {
+            $blad = 'Nie udało się odczytać danych Shadowserver API (czy migracje są uruchomione?).';
+        }
+
+        return view('dashboard/shadowserver_api', $this->daneWidoku('shadowserver_api', [
+            'blad'      => $blad,
+            'wiersze'   => $wiersze,
+            'stan'      => $stan,
+            'historia'  => $historia,
+        ]));
+    }
+
     public function threatfox()
     {
         $blad = null;
@@ -1089,6 +1118,7 @@ class Dashboard extends BaseController
             'ptr_check'         => 'PTR/reverse DNS — MCS',
             'ripe_audit'        => 'RIPE audyt — MCS',
             'siec_skan'         => 'Skan usług sieci — MCS',
+            'shadowserver_api'  => 'Shadowserver API — MCS',
             default             => 'Przegląd — MCS',
         };
 

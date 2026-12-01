@@ -396,6 +396,15 @@ final class OpcjeMcs
             'blad_wzorzec' => 'liczba >= 0 (np. 0, 100)',
             'opis'     => 'Alerty IODA (level warning/critical) z value poniżej progu nie tworzą incydentu. 0 = każdy aktywny outage.',
         ];
+        $d['mcs.shadowserver.httpTimeout'] = $http('Shadowserver API', 30, null)['timeout'];
+        $d['mcs.shadowserver.apiKey'] = [
+            'grupa'    => 'Shadowserver API',
+            'etykieta' => 'API Key (z rejestracji w Shadowserver)',
+            'typ'      => 'secret',
+            'domyslna' => '',
+            'wzorzec'  => '/^\S{8,256}$/',
+            'opis'     => 'Edycja: Wtyczki źródeł → Shadowserver API → Klucz. Secret (HMAC) tylko w .env: mcs.shadowserver.apiSecret.',
+        ];
         $d['mcs.greynoise.cacheTtl']      = $ttl('GreyNoise', 7 * self::DOBA);
         $d['mcs.greynoise.httpTimeout']   = $http('GreyNoise', 15, null)['timeout'];
         $d['mcs.greynoise.apiKey'] = [

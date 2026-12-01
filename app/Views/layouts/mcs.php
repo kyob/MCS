@@ -126,6 +126,12 @@ $wtyczkiMenu = $wtyczkiMenu
                                href="<?= site_url('dashboard/siec-skan') ?>">Skan usług sieci</a>
                         </li>
                         <?php endif; ?>
+                        <?php if (! empty($wtyczkiMenu['shadowserver_api'])): ?>
+                        <li>
+                            <a class="dropdown-item<?= $nav === 'shadowserver_api' ? ' active' : '' ?>"
+                               href="<?= site_url('dashboard/shadowserver-api') ?>">Shadowserver API</a>
+                        </li>
+                        <?php endif; ?>
                     </ul>
                 </li>
                 <li class="nav-item">
