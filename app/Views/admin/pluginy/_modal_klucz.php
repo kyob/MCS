@@ -47,7 +47,14 @@ $labelSekret = (string) ($labelSekret ?? 'Sekret');
                         <i class="bi bi-eye" aria-hidden="true"></i>
                     </button>
                 </div>
-                <div class="form-text">Puste pole usuwa klucz z panelu.</div>
+                <div class="form-text">
+                    <?php if ($ustawiony): ?>
+                        <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Ustawiony (<?= esc((string) ($stan['zrodlo'] ?? '')) ?>): <code><?= esc($skrot) ?></code></span>
+                    <?php else: ?>
+                        <span class="text-body-secondary">Brak klucza.</span>
+                    <?php endif; ?>
+                    Puste pole usuwa klucz z panelu.
+                </div>
                 <?php if ($poleSekret !== ''): ?>
                     <label class="form-label mt-3" for="<?= esc($poleSekret, 'attr') ?>"><?= esc($labelSekret) ?></label>
                     <div class="input-group">
@@ -61,10 +68,9 @@ $labelSekret = (string) ($labelSekret ?? 'Sekret');
                     </div>
                     <div class="form-text">
                         <?php if ((bool) ($stanSekret['ustawiony'] ?? false)): ?>
-                            Sekret ustawiony (<?= esc((string) ($stanSekret['zrodlo'] ?? '')) ?>):
-                            <code><?= esc((string) ($stanSekret['skrot'] ?? '')) ?></code>.
+                            <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Ustawiony (<?= esc((string) ($stanSekret['zrodlo'] ?? '')) ?>): <code><?= esc((string) ($stanSekret['skrot'] ?? '')) ?></code></span>
                         <?php else: ?>
-                            Brak sekretu.
+                            <span class="text-body-secondary">Brak sekretu.</span>
                         <?php endif; ?>
                         Puste pole usuwa sekret z panelu (wraca wartość z .env, jeśli jest).
                     </div>
