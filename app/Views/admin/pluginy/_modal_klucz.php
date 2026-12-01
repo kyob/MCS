@@ -7,6 +7,8 @@ $pole = (string) ($pole ?? 'klucz');
 $poleSekret  = (string) ($poleSekret ?? '');
 $stanSekret  = is_array($stanSekret ?? null) ? $stanSekret : [];
 $labelSekret = (string) ($labelSekret ?? 'Sekret');
+$wartosc       = (string) ($wartosc ?? '');
+$wartoscSekret = (string) ($wartoscSekret ?? '');
 ?>
 <div class="modal fade" id="<?= esc($id, 'attr') ?>" tabindex="-1" aria-labelledby="<?= esc($id, 'attr') ?>Label" aria-hidden="true">
     <div class="modal-dialog">
@@ -40,7 +42,7 @@ $labelSekret = (string) ($labelSekret ?? 'Sekret');
                 <label class="form-label" for="<?= esc($pole, 'attr') ?>"><?= esc((string) ($labelPola ?? 'Klucz')) ?></label>
                 <div class="input-group">
                     <input type="password" class="form-control font-monospace" id="<?= esc($pole, 'attr') ?>"
-                           name="<?= esc($pole, 'attr') ?>" autocomplete="off"
+                           name="<?= esc($pole, 'attr') ?>" autocomplete="off" value="<?= esc($wartosc, 'attr') ?>"
                            placeholder="<?= esc((string) ($placeholder ?? ''), 'attr') ?>">
                     <button type="button" class="btn btn-outline-secondary" data-sekret-toggle="<?= esc($pole, 'attr') ?>"
                             title="Pokaż / ukryj" aria-label="Pokaż lub ukryj klucz">
@@ -53,13 +55,13 @@ $labelSekret = (string) ($labelSekret ?? 'Sekret');
                     <?php else: ?>
                         <span class="text-body-secondary">Brak klucza.</span>
                     <?php endif; ?>
-                    Puste pole usuwa klucz z panelu.
+                    Wyczyść pole i zapisz, aby usunąć klucz z panelu.
                 </div>
                 <?php if ($poleSekret !== ''): ?>
                     <label class="form-label mt-3" for="<?= esc($poleSekret, 'attr') ?>"><?= esc($labelSekret) ?></label>
                     <div class="input-group">
                         <input type="password" class="form-control font-monospace" id="<?= esc($poleSekret, 'attr') ?>"
-                               name="<?= esc($poleSekret, 'attr') ?>" autocomplete="off"
+                               name="<?= esc($poleSekret, 'attr') ?>" autocomplete="off" value="<?= esc($wartoscSekret, 'attr') ?>"
                                placeholder="<?= esc((string) ($placeholderSekret ?? ''), 'attr') ?>">
                         <button type="button" class="btn btn-outline-secondary" data-sekret-toggle="<?= esc($poleSekret, 'attr') ?>"
                                 title="Pokaż / ukryj" aria-label="Pokaż lub ukryj sekret">
@@ -72,7 +74,7 @@ $labelSekret = (string) ($labelSekret ?? 'Sekret');
                         <?php else: ?>
                             <span class="text-body-secondary">Brak sekretu.</span>
                         <?php endif; ?>
-                        Puste pole usuwa sekret z panelu (wraca wartość z .env, jeśli jest).
+                        Wyczyść pole i zapisz, aby usunąć sekret z panelu (wraca wartość z .env, jeśli jest).
                     </div>
                 <?php endif; ?>
             </div>

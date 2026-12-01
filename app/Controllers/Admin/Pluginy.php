@@ -284,6 +284,7 @@ class Pluginy extends BaseController
             'ustawiony' => $odczyt['wartosc'] !== '',
             'zrodlo'    => $odczyt['zrodlo'],
             'skrot'     => OpcjeMcs::skrotSekretu($odczyt['wartosc']),
+            'wartosc'   => $odczyt['wartosc'],
         ];
     }
 
