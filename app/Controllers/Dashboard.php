@@ -688,6 +688,28 @@ class Dashboard extends BaseController
         ]));
     }
 
+    /**
+     * POST: odświeżenie pojedynczego rekordu PTR (przycisk przy wierszu na /dashboard/ptr).
+     */
+    public function ptrOdswiez(string $ip)
+    {
+        $ip = trim(rawurldecode($ip));
+        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return redirect()->to(site_url('dashboard/ptr'))->with('blad', 'Niepoprawny adres IP: ' . $ip);
+        }
+        try {
+            $serwis = new \McsPluginy\ptr_check\Serwis();
+            $w = $serwis->odswiezJeden($ip);
+            $msg = 'Odświeżono ' . $ip . ' — status: ' . $w['status']
+                . ($w['problem_opis'] !== '' ? ' (' . $w['problem_opis'] . ')' : '');
+
+            return redirect()->to(site_url('dashboard/ptr'))->with('komunikat', $msg);
+        } catch (\Throwable $e) {
+            return redirect()->to(site_url('dashboard/ptr'))
+                ->with('blad', 'Nie udało się odświeżyć ' . $ip . ': ' . $e->getMessage());
+        }
+    }
+
     public function ripeAudit()
     {
         $blad = null;

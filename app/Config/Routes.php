@@ -21,6 +21,7 @@ $routes->get('dashboard/genieacs', 'Dashboard::genieacs');
 $routes->get('dashboard/ioda', 'Dashboard::ioda');
 $routes->get('dashboard/rpki', 'Dashboard::rpki');
 $routes->get('dashboard/ptr', 'Dashboard::ptr');
+$routes->post('dashboard/ptr/odswiez/(:segment)', 'Dashboard::ptrOdswiez/$1');
 $routes->get('dashboard/ripe-audit', 'Dashboard::ripeAudit');
 $routes->get('dashboard/siec-skan', 'Dashboard::siecSkan');
 $routes->get('dashboard/shadowserver-api', 'Dashboard::shadowserverApi');

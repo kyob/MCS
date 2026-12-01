@@ -185,6 +185,22 @@ class Serwis
     }
 
     /**
+     * Odświeżenie pojedynczego IP na żądanie (przycisk „odśwież” w /dashboard/ptr):
+     * sprawdza teraz i od razu zapisuje wiersz + ewentualny incydent. Zwraca wiersz wyniku.
+     *
+     * @return array{ip: string, ptr: ?string, forward_ip: ?string, status: string, problem_opis: string, waga: string, kategoria: string, sprawdzone_at: string}
+     */
+    public function odswiezJeden(string $ip): array
+    {
+        $ip    = trim($ip);
+        $teraz = ($this->zegar)();
+        $wiersz = $this->sprawdzIp($ip, $teraz);
+        $this->zapiszIp($teraz, [$wiersz]);
+
+        return $wiersz;
+    }
+
+    /**
      * Upsert per IP + incydenty dla problemów. Zwraca liczbę nowych incydentów.
      *
      * @param list<array<string, mixed>> $wiersze

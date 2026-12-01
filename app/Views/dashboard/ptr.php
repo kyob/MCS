@@ -36,6 +36,12 @@ $statusBadge = static function (string $s): string {
 <?php if ($blad !== null): ?>
     <div class="alert alert-warning border-0 shadow-sm rounded-3"><?= esc($blad) ?></div>
 <?php endif; ?>
+<?php if (! empty($flashOk)): ?>
+    <div class="alert alert-success border-0 shadow-sm rounded-3" role="status"><?= esc((string) $flashOk) ?></div>
+<?php endif; ?>
+<?php if (! empty($flashBlad)): ?>
+    <div class="alert alert-danger border-0 shadow-sm rounded-3" role="alert"><?= esc((string) $flashBlad) ?></div>
+<?php endif; ?>
 
 <div class="card border-0 shadow-sm rounded-3 mb-4">
     <div class="card-header bg-body-secondary border-0 rounded-top-3 pt-3 px-3 pb-2">
@@ -48,7 +54,7 @@ $statusBadge = static function (string $s): string {
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0 align-middle">
                 <thead><tr>
-                    <th>IP</th><th>Status</th><th>PTR</th><th>Forward</th><th>Problem</th><th>Sprawdzono</th>
+                    <th>IP</th><th>Status</th><th>PTR</th><th>Forward</th><th>Problem</th><th>Sprawdzono</th><th></th>
                 </tr></thead>
                 <tbody>
                     <?php foreach ($ipy as $r): ?>
@@ -61,6 +67,12 @@ $statusBadge = static function (string $s): string {
                         <td class="font-monospace"><?= esc((string) ($r['forward_ip'] ?? '—')) ?></td>
                         <td class="small"><?= esc((string) ($r['problem_opis'] ?? '')) ?></td>
                         <td class="font-monospace small"><?= $fmtCzas($r['sprawdzone_at'] ?? '') ?></td>
+                        <td class="text-nowrap">
+                            <form method="post" action="<?= site_url('dashboard/ptr/odswiez/' . rawurlencode((string) $r['ip'])) ?>" class="d-inline">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="btn btn-sm btn-outline-secondary py-0" title="Sprawdź teraz ten adres (PTR + forward)">↻ odśwież</button>
+                            </form>
+                        </td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
