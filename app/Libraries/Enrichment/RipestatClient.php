@@ -165,6 +165,7 @@ class RipestatClient
             CURLOPT_MAXREDIRS      => 3,
             CURLOPT_TIMEOUT        => max(1, $timeout),
             CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
             CURLOPT_HTTPHEADER     => $h,
             CURLOPT_USERAGENT      => 'MCS/1.0 (ripestat enrichment)',
         ]);

@@ -37,7 +37,7 @@ class Klient
         $baza = trim((string) \App\Libraries\OpcjeMcs::tekst('mcs.rpki.baza'));
         $t    = \App\Libraries\OpcjeMcs::int('mcs.rpki.httpTimeout');
 
-        return new self($baza !== '' ? $baza : self::BAZA_DOMYSLNA, $t > 0 ? $t : 30, $http);
+        return new self($baza !== '' ? $baza : self::BAZA_DOMYSLNA, $t > 0 ? $t : 20, $http);
     }
 
     /**
@@ -104,7 +104,8 @@ class Klient
     }
 
     /**
-     * GET z jednym ponowieniem (RIPEstat czasem zwraca timeout przy pierwszym zapytaniu).
+     * GET z jednym ponowieniem. Timeout krótki (domyślnie 20 s): przy wiszącym RIPEstat
+     * 11 prefiksów × 2 endpointy × 3×60 s potrafiło zająć >10 min.
      *
      * @return array{ok: bool, http_code: int, body: string, blad: string}
      */
@@ -119,6 +120,25 @@ class Klient
     }
 
     /**
+     * Opcje cURL: wymuszenie IPv4 (AAAA dla stat.ripe.net bywa niedostępne z części sieci).
+     *
+     * @return array<int, mixed>
+     */
+    public static function curlOpcje(int $timeout): array
+    {
+        return [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS      => 3,
+            CURLOPT_TIMEOUT        => max(1, $timeout),
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
+            CURLOPT_HTTPHEADER     => ['Accept: application/json'],
+            CURLOPT_USERAGENT      => 'MCS/1.0 (rpki monitor)',
+        ];
+    }
+
+    /**
      * @return array{ok: bool, http_code: int, body: string, blad: string}
      */
     public static function httpDomyslny(string $url, int $timeout): array
@@ -127,15 +147,7 @@ class Klient
         if ($ch === false) {
             return ['ok' => false, 'http_code' => 0, 'body' => '', 'blad' => 'curl_init nieudane'];
         }
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS      => 3,
-            CURLOPT_TIMEOUT        => max(1, $timeout),
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_HTTPHEADER     => ['Accept: application/json'],
-            CURLOPT_USERAGENT      => 'MCS/1.0 (rpki monitor)',
-        ]);
+        curl_setopt_array($ch, self::curlOpcje($timeout));
         $body = curl_exec($ch);
         $err  = curl_error($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);

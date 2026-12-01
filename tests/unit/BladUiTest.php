@@ -49,6 +49,17 @@ final class BladUiTest extends CIUnitTestCase
         $this->assertTrue(BladUi::zaufany(new RuntimeException('ThreatFox: query_status=illegal')));
     }
 
+    public function testZaufanyPrefiksRipestatIRpkiPrzechodziBezZmian(): void
+    {
+        $timeout = 'RIPEstat rpki-validation 64.46.124.0/24: Operation timed out after 30002 milliseconds with 0 bytes received';
+        $this->assertTrue(BladUi::zaufany(new RuntimeException($timeout)));
+        $this->assertSame($timeout, BladUi::komunikat(new RuntimeException($timeout), 'rpki pobieranie'));
+        $this->assertSame('rpki: brak prefiksów w as_cidry — nie ma czego walidować', BladUi::komunikat(
+            new RuntimeException('rpki: brak prefiksów w as_cidry — nie ma czego walidować'),
+            'rpki pobieranie',
+        ));
+    }
+
     public function testZaufanaKlasaBladPobraniaPrzechodziBezZmian(): void
     {
         $e = new \McsPluginy\spamhaus\BladPobrania('Spamhaus drop_v6: HTTP 429', 7200);

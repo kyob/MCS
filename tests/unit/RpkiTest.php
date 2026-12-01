@@ -42,6 +42,37 @@ final class RpkiTest extends CIUnitTestCase
         $this->assertFalse($r['ok']);
     }
 
+    public function testKlientPonawiaGetDwaRazy(): void
+    {
+        $calls = 0;
+        $http  = static function () use (&$calls) {
+            $calls++;
+            if ($calls < 2) {
+                return ['ok' => false, 'http_code' => 0, 'body' => '', 'blad' => 'Operation timed out'];
+            }
+
+            return ['ok' => true, 'http_code' => 200, 'body' => json_encode(['data' => [
+                'status' => 'valid',
+                'validating_roas' => [],
+            ]]), 'blad' => ''];
+        };
+        $k = new Klient('https://x/data', 5, $http);
+        $r = $k->walidacjaRoa('AS1', '10.0.0.0/8');
+
+        $this->assertTrue($r['ok']);
+        $this->assertSame('valid', $r['status']);
+        $this->assertSame(2, $calls);
+    }
+
+    public function testKlientCurlWymuszaIpv4ITimeout(): void
+    {
+        $opcje = Klient::curlOpcje(20);
+
+        $this->assertSame(CURL_IPRESOLVE_V4, $opcje[CURLOPT_IPRESOLVE]);
+        $this->assertSame(20, $opcje[CURLOPT_TIMEOUT]);
+        $this->assertSame(5, $opcje[CURLOPT_CONNECTTIMEOUT]);
+    }
+
     public function testKlientRoutingStatus(): void
     {
         $http = static fn () => ['ok' => true, 'http_code' => 200, 'body' => json_encode(['data' => [

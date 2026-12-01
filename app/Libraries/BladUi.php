@@ -15,7 +15,7 @@ namespace App\Libraries;
 final class BladUi
 {
     /** Prefiksy komunikatów zaufanych (tylko nasz tekst + ew. wartości z feedu). */
-    private const PREFiksY_ZAUFANE = ['ThreatFox: ', 'Spamhaus '];
+    private const PREFiksY_ZAUFANE = ['ThreatFox: ', 'Spamhaus ', 'RIPEstat ', 'rpki: '];
 
     /** Klasy wyjątków z zaufanym komunikatem. @var list<class-string<\Throwable>> */
     private const KLASY_ZAUFANE = [

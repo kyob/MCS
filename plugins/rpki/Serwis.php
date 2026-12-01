@@ -11,7 +11,8 @@ use Config\Database;
 
 /**
  * Przebieg pluginu rpki: raz na 1 h walidacja ROA (RIPEstat/routinator) + widoczność RIS
- * dla każdego prefiksu własnego AS (as_cidry).
+ * dla każdego prefiksu własnego AS (as_cidry). Timeout/błąd API na jednym prefiksie nie
+ * przerywa reszty — zapisujemy udane, w msg raportujemy API błędy.
  *
  * Problem per prefiks: RPKI invalid (critical, hijack), brak ogłoszenia w BGP (high),
  * widoczność RIS < 50% peerów (high). Problemy → incydenty.
@@ -81,16 +82,19 @@ class Serwis
             }
             $asn = 'AS' . ($this->naszAsn)();
 
-            $problemy  = 0;
-            $wiersze   = [];
+            $problemy = 0;
+            $wiersze  = [];
+            $bledyApi = [];
             foreach ($cidry as $prefix) {
                 $roa = $this->klient->walidacjaRoa($asn, $prefix);
                 if (! $roa['ok']) {
-                    throw new \RuntimeException('RIPEstat rpki-validation ' . $prefix . ': ' . $roa['blad']);
+                    $bledyApi[] = 'RIPEstat rpki-validation ' . $prefix . ': ' . $roa['blad'];
+                    continue;
                 }
                 $rs = $this->klient->routingStatus($prefix);
                 if (! $rs['ok']) {
-                    throw new \RuntimeException('RIPEstat routing-status ' . $prefix . ': ' . $rs['blad']);
+                    $bledyApi[] = 'RIPEstat routing-status ' . $prefix . ': ' . $rs['blad'];
+                    continue;
                 }
 
                 [$problem, $opis, $waga, $kategoria] = $this->ocen($roa, $rs);
@@ -98,20 +102,28 @@ class Serwis
                     $problemy++;
                 }
                 $wiersze[] = [
-                    'prefix'       => $prefix,
-                    'rpki_status'  => $roa['status'],
-                    'roa_origin'   => $roa['roa_origin'],
-                    'roa_maxlen'   => $roa['roa_maxlen'],
-                    'announced'    => $rs['announced'],
-                    'ris_peers'    => $rs['ris_peers'],
-                    'ris_total'    => $rs['ris_total'],
-                    'problem'      => $problem,
-                    'problem_opis' => $opis,
-                    'waga'         => $waga,
-                    'kategoria'    => $kategoria,
+                    'prefix'        => $prefix,
+                    'rpki_status'   => $roa['status'],
+                    'roa_origin'    => $roa['roa_origin'],
+                    'roa_maxlen'    => $roa['roa_maxlen'],
+                    'announced'     => $rs['announced'],
+                    'ris_peers'     => $rs['ris_peers'],
+                    'ris_total'     => $rs['ris_total'],
+                    'problem'       => $problem,
+                    'problem_opis'  => $opis,
+                    'waga'          => $waga,
+                    'kategoria'     => $kategoria,
                     'sprawdzone_at' => self::fmt($teraz),
-                    'payload_json' => json_encode(['roa' => $roa, 'routing' => $rs], JSON_UNESCAPED_UNICODE),
+                    'payload_json'  => json_encode(['roa' => $roa, 'routing' => $rs], JSON_UNESCAPED_UNICODE),
                 ];
+            }
+
+            if ($wiersze === []) {
+                throw new \RuntimeException(
+                    $bledyApi !== []
+                        ? implode('; ', $bledyApi)
+                        : 'rpki: brak wyników walidacji',
+                );
             }
 
             $incydenty = $this->zapiszPrefiksy($teraz, $wiersze);
@@ -124,6 +136,13 @@ class Serwis
                 $incydenty,
                 $asn,
             );
+            if ($bledyApi !== []) {
+                $msg .= sprintf(
+                    '; API błędy=%d (%s)',
+                    count($bledyApi),
+                    implode('; ', array_slice($bledyApi, 0, 3)),
+                );
+            }
 
             $this->zapiszStan([
                 'ostatnie_ok_at' => self::fmt($teraz),

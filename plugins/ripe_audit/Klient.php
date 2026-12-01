@@ -207,6 +207,7 @@ class Klient
             CURLOPT_MAXREDIRS      => 3,
             CURLOPT_TIMEOUT        => $timeout,
             CURLOPT_CONNECTTIMEOUT => min(10, $timeout),
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
             CURLOPT_USERAGENT      => 'mcs-ripe-audit/1.0',
         ]);
         $body = curl_exec($ch);
