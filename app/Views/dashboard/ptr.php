@@ -3,6 +3,8 @@
 
 <?php
 $ipy      = is_array($ipy ?? null) ? $ipy : [];
+$grupy    = is_array($grupy ?? null) ? $grupy : [];
+$wybrany  = (string) ($wybranyPrefiks ?? '');
 $stan     = is_array($stan ?? null) ? $stan : [];
 $historia = is_array($historia ?? null) ? $historia : [];
 $blad     = $blad ?? null;
@@ -43,13 +45,48 @@ $statusBadge = static function (string $s): string {
     <div class="alert alert-danger border-0 shadow-sm rounded-3" role="alert"><?= esc((string) $flashBlad) ?></div>
 <?php endif; ?>
 
+<?php if ($wybrany === ''): ?>
 <div class="card border-0 shadow-sm rounded-3 mb-4">
     <div class="card-header bg-body-secondary border-0 rounded-top-3 pt-3 px-3 pb-2">
-        <h2 class="h5 mb-0 fw-semibold">Adresy IP (problemy na górze)</h2>
+        <h2 class="h5 mb-0 fw-semibold">Prefiksy /24 (z problemami na górze) — kliknij, aby zobaczyć adresy</h2>
+    </div>
+    <div class="card-body p-0">
+        <?php if ($grupy === []): ?>
+            <p class="text-body-secondary p-3 mb-0">Brak danych — uruchom „Pobierz teraz” w Wtyczkach → PTR/reverse DNS.</p>
+        <?php else: ?>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0 align-middle">
+                <thead><tr>
+                    <th>Prefiks /24</th><th>Adresów</th><th>Problemów</th><th>Najgorszy status</th><th>Ostatnie sprawdzenie</th>
+                </tr></thead>
+                <tbody>
+                    <?php foreach ($grupy as $g): ?>
+                    <?php $ng = (string) ($g['najgorszy'] ?? 'ok'); ?>
+                    <tr class="<?= $ng === 'mismatch' ? 'table-danger' : ($ng === 'brak_ptr' ? 'table-warning' : '') ?>">
+                        <td class="font-monospace">
+                            <a href="<?= site_url('dashboard/ptr?prefiks=' . rawurlencode((string) $g['prefiks'])) ?>"><?= esc((string) $g['prefiks']) ?></a>
+                        </td>
+                        <td><?= (int) $g['razem'] ?></td>
+                        <td><?= (int) $g['problemy'] > 0 ? '<span class="badge text-bg-danger">' . (int) $g['problemy'] . '</span>' : '0' ?></td>
+                        <td><span class="badge <?= $statusBadge($ng) ?>"><?= esc($ng) ?></span></td>
+                        <td class="font-monospace small"><?= $fmtCzas($g['sprawdzone_at'] ?? '') ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php endif; ?>
+    </div>
+</div>
+<?php else: ?>
+<div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card-header bg-body-secondary border-0 rounded-top-3 pt-3 px-3 pb-2 d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0 fw-semibold">Adresy IP w <?= esc($wybrany) ?> (problemy na górze)</h2>
+        <a href="<?= site_url('dashboard/ptr') ?>" class="btn btn-sm btn-outline-secondary">← wszystkie prefiksy</a>
     </div>
     <div class="card-body p-0">
         <?php if ($ipy === []): ?>
-            <p class="text-body-secondary p-3 mb-0">Brak danych — uruchom „Pobierz teraz” w Wtyczkach → PTR/reverse DNS.</p>
+            <p class="text-body-secondary p-3 mb-0">Brak adresów w tym prefiksie.</p>
         <?php else: ?>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0 align-middle">
@@ -70,6 +107,7 @@ $statusBadge = static function (string $s): string {
                         <td class="text-nowrap">
                             <form method="post" action="<?= site_url('dashboard/ptr/odswiez/' . rawurlencode((string) $r['ip'])) ?>" class="d-inline">
                                 <?= csrf_field() ?>
+                                <input type="hidden" name="prefiks" value="<?= esc($wybrany) ?>">
                                 <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap px-2 py-0" title="Sprawdź teraz ten adres (PTR + forward)">↻ odśwież</button>
                             </form>
                         </td>
@@ -81,6 +119,7 @@ $statusBadge = static function (string $s): string {
         <?php endif; ?>
     </div>
 </div>
+<?php endif; ?>
 
 <?php if ($historia !== []): ?>
 <div class="card border-0 shadow-sm rounded-3 mb-4">

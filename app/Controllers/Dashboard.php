@@ -684,6 +684,8 @@ class Dashboard extends BaseController
     {
         $blad = null;
         $ipy = [];
+        $grupy = [];
+        $wybranyPrefiks = null;
         $stan = null;
         $historia = [];
         try {
@@ -697,6 +699,57 @@ class Dashboard extends BaseController
                 ->orderBy('started_at', 'DESC')
                 ->limit(50)
                 ->get()->getResultArray();
+
+            // Grupowanie po /24 (dla IPv6 pojedynczy adres), żeby strona nie renderowała tysięcy wierszy.
+            $wybranyPrefiks = trim((string) ($this->request->getGet('prefiks') ?? ''));
+            if ($wybranyPrefiks !== '' && ! preg_match('/^(\d{1,3}\.){3}\d{1,3}\/24$/', $wybranyPrefiks)) {
+                $wybranyPrefiks = '';
+            }
+            foreach ($ipy as $r) {
+                $ip = (string) ($r['ip'] ?? '');
+                $klucz = str_contains($ip, ':')
+                    ? $ip
+                    : implode('.', array_slice(explode('.', $ip), 0, 3)) . '.0/24';
+                if (! isset($grupy[$klucz])) {
+                    $grupy[$klucz] = [
+                        'prefiks' => $klucz,
+                        'razem' => 0,
+                        'problemy' => 0,
+                        'najgorszy' => 'ok',
+                        'sprawdzone_at' => '',
+                    ];
+                }
+                $grupy[$klucz]['razem']++;
+                $st = (string) ($r['status'] ?? '');
+                if ($st === 'mismatch' || $st === 'brak_ptr') {
+                    $grupy[$klucz]['problemy']++;
+                }
+                $ranga = ['mismatch' => 0, 'brak_ptr' => 1, 'bez_forward' => 2, 'ok' => 3, 'pominiety' => 4][$st] ?? 5;
+                $rangaG = ['mismatch' => 0, 'brak_ptr' => 1, 'bez_forward' => 2, 'ok' => 3, 'pominiety' => 4][$grupy[$klucz]['najgorszy']] ?? 5;
+                if ($ranga < $rangaG) {
+                    $grupy[$klucz]['najgorszy'] = $st !== '' ? $st : 'ok';
+                }
+                $grupy[$klucz]['sprawdzone_at'] = max($grupy[$klucz]['sprawdzone_at'], (string) ($r['sprawdzone_at'] ?? ''));
+            }
+            $grupy = array_values($grupy);
+            usort($grupy, static function (array $a, array $b): int {
+                if ($a['problemy'] !== $b['problemy']) {
+                    return $b['problemy'] <=> $a['problemy'];
+                }
+
+                return strcmp($a['prefiks'], $b['prefiks']);
+            });
+            if ($wybranyPrefiks !== '') {
+                $ipy = array_values(array_filter($ipy, static function (array $r) use ($wybranyPrefiks): bool {
+                    $ip = (string) ($r['ip'] ?? '');
+                    if (str_contains($ip, ':')) {
+                        return $ip === $wybranyPrefiks;
+                    }
+                    $klucz = implode('.', array_slice(explode('.', $ip), 0, 3)) . '.0/24';
+
+                    return $klucz === $wybranyPrefiks;
+                }));
+            }
         } catch (\Throwable $e) {
             $blad = 'Nie udało się odczytać danych PTR (czy migracje są uruchomione?).';
         }
@@ -704,6 +757,8 @@ class Dashboard extends BaseController
         return view('dashboard/ptr', $this->daneWidoku('ptr_check', [
             'blad'      => $blad,
             'ipy'       => $ipy,
+            'grupy'     => $grupy,
+            'wybranyPrefiks' => $wybranyPrefiks,
             'stan'      => $stan,
             'historia'  => $historia,
         ]));
@@ -718,15 +773,17 @@ class Dashboard extends BaseController
         if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
             return redirect()->to(site_url('dashboard/ptr'))->with('blad', 'Niepoprawny adres IP: ' . $ip);
         }
+        $prefiks = trim((string) ($this->request->getPost('prefiks') ?? ''));
+        $powrot = site_url('dashboard/ptr') . ($prefiks !== '' ? '?prefiks=' . rawurlencode($prefiks) : '');
         try {
             $serwis = new \McsPluginy\ptr_check\Serwis();
             $w = $serwis->odswiezJeden($ip);
             $msg = 'Odświeżono ' . $ip . ' — status: ' . $w['status']
                 . ($w['problem_opis'] !== '' ? ' (' . $w['problem_opis'] . ')' : '');
 
-            return redirect()->to(site_url('dashboard/ptr'))->with('komunikat', $msg);
+            return redirect()->to($powrot)->with('komunikat', $msg);
         } catch (\Throwable $e) {
-            return redirect()->to(site_url('dashboard/ptr'))
+            return redirect()->to($powrot)
                 ->with('blad', 'Nie udało się odświeżyć ' . $ip . ': ' . $e->getMessage());
         }
     }
