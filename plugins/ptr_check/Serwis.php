@@ -275,6 +275,35 @@ class Serwis
     }
 
     /**
+     * Ukrywa widoczne incydenty ptr_check dla IP, które nie mają już problemu
+     * (status ok/bez_forward/pominiety) i czyści ich incydent_id w mcs_ptr_ip.
+     *
+     * @param list<string> $ips
+     */
+    private function ukryjStareIncydenty(array $ips): int
+    {
+        $ips = array_values(array_unique($ips));
+        if ($ips === []) {
+            return 0;
+        }
+
+        $ukryte = 0;
+        foreach (array_chunk($ips, 500) as $paczka) {
+            $this->db->table('mcs_ptr_ip')
+                ->whereIn('ip', $paczka)
+                ->where('incydent_id IS NOT NULL')
+                ->update(['incydent_id' => null]);
+            $ukryte += $this->db->table('mcs_incydenty')
+                ->where('zrodlo', self::ZRODLO)
+                ->whereIn('podmiot', $paczka)
+                ->where('ukryty_w_ui', false)
+                ->update(['ukryty_w_ui' => true]);
+        }
+
+        return $ukryte;
+    }
+
+    /**
      * Upsert per IP + incydenty dla problemów. Zwraca liczbę nowych incydentów.
      *
      * @param list<array<string, mixed>> $wiersze
@@ -282,6 +311,7 @@ class Serwis
     private function zapiszIp(int $teraz, array $wiersze): int
     {
         $daneIncydenty = [];
+        $doUkrycia = [];
         foreach ($wiersze as $w) {
             $istnieje = $this->db->table('mcs_ptr_ip')->where('ip', $w['ip'])->get()->getRowArray();
             $dane = [
@@ -309,8 +339,13 @@ class Serwis
                     'tytul'            => mb_substr('PTR ' . $w['status'] . ': ' . $w['ip'] . ($w['problem_opis'] !== '' ? ' — ' . $w['problem_opis'] : ''), 0, 255),
                     'payload'          => ['ip' => $w['ip'], 'ptr' => $w['ptr'], 'forward_ip' => $w['forward_ip'], 'status' => $w['status']],
                 ];
+            } else {
+                // Status wrócił do ok/bez_forward/pominiety — stary incydent ptr_check dla tego IP jest nieaktualny.
+                $doUkrycia[] = $w['ip'];
             }
         }
+
+        $this->ukryjStareIncydenty($doUkrycia);
 
         if ($daneIncydenty === []) {
             return 0;

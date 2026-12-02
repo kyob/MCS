@@ -691,7 +691,7 @@ class Dashboard extends BaseController
         try {
             $db = db_connect();
             $ipy = $db->table('mcs_ptr_ip')
-                ->orderBy("CASE status WHEN 'mismatch' THEN 0 WHEN 'brak_ptr' THEN 1 WHEN 'bez_forward' THEN 2 ELSE 3 END")
+                ->orderBy("CASE status WHEN 'mismatch' THEN 0 WHEN 'brak_ptr' THEN 1 WHEN 'ok' THEN 2 WHEN 'bez_forward' THEN 3 ELSE 4 END")
                 ->orderBy('ip')
                 ->get()->getResultArray();
             $stan = $db->table('mcs_ptr_stan')->where('id', 1)->get()->getRowArray() ?: null;
@@ -724,8 +724,8 @@ class Dashboard extends BaseController
                 if ($st === 'mismatch' || $st === 'brak_ptr') {
                     $grupy[$klucz]['problemy']++;
                 }
-                $ranga = ['mismatch' => 0, 'brak_ptr' => 1, 'bez_forward' => 2, 'ok' => 3, 'pominiety' => 4][$st] ?? 5;
-                $rangaG = ['mismatch' => 0, 'brak_ptr' => 1, 'bez_forward' => 2, 'ok' => 3, 'pominiety' => 4][$grupy[$klucz]['najgorszy']] ?? 5;
+                $ranga = ['mismatch' => 0, 'brak_ptr' => 1, 'ok' => 2, 'bez_forward' => 3, 'pominiety' => 4][$st] ?? 5;
+                $rangaG = ['mismatch' => 0, 'brak_ptr' => 1, 'ok' => 2, 'bez_forward' => 3, 'pominiety' => 4][$grupy[$klucz]['najgorszy']] ?? 5;
                 if ($ranga < $rangaG) {
                     $grupy[$klucz]['najgorszy'] = $st !== '' ? $st : 'ok';
                 }
