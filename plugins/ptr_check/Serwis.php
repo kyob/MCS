@@ -235,7 +235,8 @@ class Serwis
             \McsPluginy\siec_skan\Serwis::zakresyDoSkanu(OpcjeMcs::tekst('mcs.siecSkan.cidry'), $this->asMatcher->cidryIpv4()),
         )));
 
-        return $this->cidrMatcher->czyAdresBrzegowy($ip, $cidry);
+        return $this->cidrMatcher->czyAdresBrzegowy($ip, $cidry)
+            || $this->cidrMatcher->czyBrzegowy24Wewnatrz($ip, $cidry);
     }
 
     /**

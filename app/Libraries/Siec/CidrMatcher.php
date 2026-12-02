@@ -216,6 +216,51 @@ final class CidrMatcher
     }
 
     /**
+     * Czy IP to granica /24 (.0 lub .255 w ostatnim oktecie) wewnątrz któregoś
+     * z podanych CIDR o masce krótszej niż /24 (tylko IPv4). Dla ISP z adresacją
+     * per /24 takie adresy to adres sieci/broadcast podsieci klienta.
+     *
+     * @param list<string> $cidry
+     */
+    public function czyBrzegowy24Wewnatrz(string $ip, array $cidry): bool
+    {
+        $ip = trim($ip);
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+            return false;
+        }
+        $ipLong = ip2long($ip);
+        if ($ipLong === false) {
+            return false;
+        }
+        $ipLong &= 0xFFFFFFFF;
+        $ostatni = $ipLong & 0xFF;
+        if ($ostatni !== 0 && $ostatni !== 0xFF) {
+            return false;
+        }
+
+        foreach ($cidry as $cidr) {
+            $cidr = trim((string) $cidr);
+            if (! str_contains($cidr, '/')) {
+                continue;
+            }
+            [$subnet, $mask] = explode('/', $cidr, 2);
+            $mask            = trim($mask);
+            if ($mask === '' || ! ctype_digit($mask)) {
+                continue;
+            }
+            $mask = (int) $mask;
+            if ($mask >= 24) {
+                continue;
+            }
+            if ($this->ipWCidr($ip, $cidr)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Enumerator IPv4 w CIDR (włącznie z adresem sieci i broadcast).
      * Odrzuca maski szersze niż /16 (bezpieczeństwo skanów).
      *

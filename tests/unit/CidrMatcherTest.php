@@ -98,4 +98,21 @@ final class CidrMatcherTest extends CIUnitTestCase
         $this->assertFalse($m->czyAdresBrzegowy('nie-ip', $cidry));
         $this->assertFalse($m->czyAdresBrzegowy('91.231.80.0', []));
     }
+
+    public function testCzyBrzegowy24Wewnatrz(): void
+    {
+        $m = new CidrMatcher();
+        // /24 wewnątrz własnego /21 — granice /24 to adresy brzegowe
+        $this->assertTrue($m->czyBrzegowy24Wewnatrz('176.97.29.255', ['176.97.24.0/21']));
+        $this->assertTrue($m->czyBrzegowy24Wewnatrz('176.97.29.0', ['176.97.24.0/21']));
+        $this->assertTrue($m->czyBrzegowy24Wewnatrz('91.231.83.255', ['91.231.80.0/22']));
+        // host wewnątrz /24 nie jest brzegowy
+        $this->assertFalse($m->czyBrzegowy24Wewnatrz('176.97.29.10', ['176.97.24.0/21']));
+        // .255 poza własnym prefiksem
+        $this->assertFalse($m->czyBrzegowy24Wewnatrz('8.8.8.255', ['176.97.24.0/21']));
+        // w /24 sama metoda nic nie łapie (brzegowe /24 łapie czyAdresBrzegowy)
+        $this->assertFalse($m->czyBrzegowy24Wewnatrz('91.231.80.255', ['91.231.80.0/24']));
+        $this->assertFalse($m->czyBrzegowy24Wewnatrz('nie-ip', ['176.97.24.0/21']));
+        $this->assertFalse($m->czyBrzegowy24Wewnatrz('176.97.29.255', []));
+    }
 }
