@@ -67,4 +67,35 @@ final class CidrMatcherTest extends CIUnitTestCase
         $this->assertFalse($m->ipWCidr('2001:db8::1', '2001:db8::/x'));
         $this->assertTrue($m->ipWCidr('203.0.113.5', '0.0.0.0/0'), 'jawne /0 nadal działa');
     }
+
+    public function testCzyAdresBrzegowy(): void
+    {
+        $m     = new CidrMatcher();
+        $cidry = ['91.231.80.0/22', '176.97.24.0/21'];
+
+        // adres sieci i broadcast w /24 wewnątrz /22
+        $this->assertTrue($m->czyAdresBrzegowy('91.231.80.0', $cidry));
+        $this->assertTrue($m->czyAdresBrzegowy('91.231.83.255', $cidry));
+        // hosty nie są brzegowe
+        $this->assertFalse($m->czyAdresBrzegowy('91.231.80.10', $cidry));
+        // .83.0 to host wewnątrz /22 (brzegowe są tylko .80.0 i .83.255)
+        $this->assertFalse($m->czyAdresBrzegowy('91.231.83.0', $cidry));
+        // brzegowe /22
+        $this->assertTrue($m->czyAdresBrzegowy('91.231.80.0', ['91.231.80.0/22']));
+        $this->assertTrue($m->czyAdresBrzegowy('91.231.83.255', ['91.231.80.0/22']));
+        // IP spoza listy
+        $this->assertFalse($m->czyAdresBrzegowy('8.8.8.8', $cidry));
+        // /31 i /32 nie mają adresu broadcast (RFC 3021)
+        $this->assertFalse($m->czyAdresBrzegowy('198.51.100.0', ['198.51.100.0/31']));
+        $this->assertFalse($m->czyAdresBrzegowy('198.51.100.1', ['198.51.100.0/31']));
+        $this->assertFalse($m->czyAdresBrzegowy('203.0.113.9', ['203.0.113.9/32']));
+        // /30 ma sieć i broadcast
+        $this->assertTrue($m->czyAdresBrzegowy('198.51.100.0', ['198.51.100.0/30']));
+        $this->assertTrue($m->czyAdresBrzegowy('198.51.100.3', ['198.51.100.0/30']));
+        $this->assertFalse($m->czyAdresBrzegowy('198.51.100.1', ['198.51.100.0/30']));
+        // IPv6 i śmieci nie są brzegowe
+        $this->assertFalse($m->czyAdresBrzegowy('2a0f:1700::', $cidry));
+        $this->assertFalse($m->czyAdresBrzegowy('nie-ip', $cidry));
+        $this->assertFalse($m->czyAdresBrzegowy('91.231.80.0', []));
+    }
 }

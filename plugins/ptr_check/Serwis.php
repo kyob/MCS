@@ -4,7 +4,9 @@ namespace McsPluginy\ptr_check;
 
 use App\Libraries\BladUi;
 use App\Libraries\IncydentZapis;
+use App\Libraries\OpcjeMcs;
 use App\Libraries\Siec\AsMatcher;
+use App\Libraries\Siec\CidrMatcher;
 use App\Libraries\Siec\PtrResolver;
 use App\Libraries\ZapisBatch;
 use CodeIgniter\Database\BaseConnection;
@@ -28,6 +30,7 @@ class Serwis
     private BaseConnection $db;
     private IncydentZapis $zapis;
     private AsMatcher $asMatcher;
+    private CidrMatcher $cidrMatcher;
     private PtrResolver $ptrResolver;
 
     /** @var callable(): int */
@@ -60,6 +63,7 @@ class Serwis
         $this->db           = $db ?? Database::connect();
         $this->zapis        = $zapis ?? new IncydentZapis($this->db);
         $this->asMatcher    = $asMatcher ?? new AsMatcher();
+        $this->cidrMatcher  = new CidrMatcher();
         $this->ptrResolver  = $ptrResolver ?? new PtrResolver();
         $this->zegar        = $zegar ?? static fn (): int => time();
         $this->zbierzIp     = $zbierzIp ?? fn (): array => $this->ipZKlientow();
@@ -92,14 +96,21 @@ class Serwis
                 throw new \RuntimeException('ptr_check: brak adresów IP klientów (mcs_enrichment_lms puste?)');
             }
 
-            $problemy  = 0;
-            $wiersze   = [];
+            $problemy   = 0;
+            $wiersze    = [];
+            $brzegowe   = [];
             foreach ($ips as $ip) {
                 if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
                     continue;
                 }
+                // Adres sieci/broadcast nie ma mieć PTR — pomijamy i czyścimy stare alarmy.
+                if ($this->czyBrzegowy($ip)) {
+                    $brzegowe[] = $ip;
+                    continue;
+                }
                 $wiersze[] = $this->sprawdzIp($ip, $teraz);
             }
+            $wyczyszczono = $this->wyczyscBrzegowe($brzegowe);
             foreach ($wiersze as $w) {
                 if ($w['status'] === 'brak_ptr' || $w['status'] === 'mismatch') {
                     $problemy++;
@@ -110,11 +121,13 @@ class Serwis
             $incydenty = $this->zapiszIp($teraz, $wiersze);
 
             $msg = sprintf(
-                'PTR %s: sprawdzone=%d, problemy=%d (brak PTR / mismatch), incydenty=%d',
+                'PTR %s: sprawdzone=%d, problemy=%d (brak PTR / mismatch), incydenty=%d, pominiete_brzegowe=%d (wyczyszczone=%d)',
                 $problemy > 0 ? 'PROBLEM' : 'OK',
                 count($wiersze),
                 $problemy,
                 $incydenty,
+                count($brzegowe),
+                $wyczyszczono,
             );
 
             $this->zapiszStan([
@@ -194,10 +207,70 @@ class Serwis
     {
         $ip    = trim($ip);
         $teraz = ($this->zegar)();
+        if ($this->czyBrzegowy($ip)) {
+            $wiersz = [
+                'ip' => $ip, 'ptr' => null, 'forward_ip' => null,
+                'status' => 'pominiety', 'problem_opis' => 'adres sieci/broadcast — pominięty',
+                'waga' => '', 'kategoria' => '', 'sprawdzone_at' => self::fmt($teraz),
+            ];
+            $this->zapiszIp($teraz, [$wiersz]);
+            $this->wyczyscBrzegowe([$ip]);
+
+            return $wiersz;
+        }
         $wiersz = $this->sprawdzIp($ip, $teraz);
         $this->zapiszIp($teraz, [$wiersz]);
 
         return $wiersz;
+    }
+
+    /**
+     * Czy IP to adres sieci lub broadcast któregoś z zakresów
+     * (prefixy własnego AS + mcs.siecSkan.cidry).
+     */
+    private function czyBrzegowy(string $ip): bool
+    {
+        $cidry = array_values(array_unique(array_merge(
+            $this->asMatcher->cidryIpv4(),
+            \McsPluginy\siec_skan\Serwis::zakresyDoSkanu(OpcjeMcs::tekst('mcs.siecSkan.cidry'), $this->asMatcher->cidryIpv4()),
+        )));
+
+        return $this->cidrMatcher->czyAdresBrzegowy($ip, $cidry);
+    }
+
+    /**
+     * Oznacza wiersze mcs_ptr_ip dla adresów brzegowych jako „pominiety”
+     * i ukrywa ich incydenty ptr_check w UI. Zwraca liczbę ukrytych incydentów.
+     *
+     * @param list<string> $ips
+     */
+    private function wyczyscBrzegowe(array $ips): int
+    {
+        $ips = array_values(array_unique($ips));
+        if ($ips === []) {
+            return 0;
+        }
+
+        foreach (array_chunk($ips, 500) as $paczka) {
+            $this->db->table('mcs_ptr_ip')
+                ->whereIn('ip', $paczka)
+                ->update([
+                    'status'        => 'pominiety',
+                    'problem_opis'  => 'adres sieci/broadcast — pominięty',
+                    'sprawdzone_at' => self::fmt(($this->zegar)()),
+                ]);
+        }
+
+        $ukryte = 0;
+        foreach (array_chunk($ips, 500) as $paczka) {
+            $ukryte += $this->db->table('mcs_incydenty')
+                ->where('zrodlo', self::ZRODLO)
+                ->whereIn('podmiot', $paczka)
+                ->where('ukryty_w_ui', false)
+                ->update(['ukryty_w_ui' => true]);
+        }
+
+        return $ukryte;
     }
 
     /**

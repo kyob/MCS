@@ -166,6 +166,56 @@ final class CidrMatcher
     }
 
     /**
+     * Czy IP to adres sieci lub broadcast któregoś z podanych CIDR (tylko IPv4).
+     * Dla /31 i /32 wszystkie adresy są użyteczne (RFC 3021) — nie są brzegowe.
+     *
+     * @param list<string> $cidry
+     */
+    public function czyAdresBrzegowy(string $ip, array $cidry): bool
+    {
+        $ip = trim($ip);
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+            return false;
+        }
+        $ipLong = ip2long($ip);
+        if ($ipLong === false) {
+            return false;
+        }
+        $ipLong &= 0xFFFFFFFF;
+
+        foreach ($cidry as $cidr) {
+            $cidr = trim((string) $cidr);
+            if (! str_contains($cidr, '/')) {
+                continue;
+            }
+            [$subnet, $mask] = explode('/', $cidr, 2);
+            $subnet          = trim($subnet);
+            $mask            = trim($mask);
+            if ($mask === '' || ! ctype_digit($mask)) {
+                continue;
+            }
+            $mask = (int) $mask;
+            if ($mask > 30 || ! filter_var($subnet, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                continue;
+            }
+            $subnetLong = ip2long($subnet);
+            if ($subnetLong === false) {
+                continue;
+            }
+            $subnetLong &= 0xFFFFFFFF;
+            $hostBits    = 32 - $mask;
+            $maskLong    = (~((1 << $hostBits) - 1)) & 0xFFFFFFFF;
+            $base        = $subnetLong & $maskLong;
+            $broadcast   = $base | (~$maskLong & 0xFFFFFFFF);
+            if ($ipLong === $base || $ipLong === $broadcast) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Enumerator IPv4 w CIDR (włącznie z adresem sieci i broadcast).
      * Odrzuca maski szersze niż /16 (bezpieczeństwo skanów).
      *
