@@ -5,7 +5,6 @@ Format wzorowany na [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
-- Widok `/dashboard/zdrowie-as` — agregat higieny AS (RPKI, RIPE, PTR, siec_skan, GenieACS CVE, IODA, Spamhaus DROP, ThreatFox, Spoofer) ze statusami ok/uwaga/krytyczne/brak danych. Bez Speedtest (anonimizacja /24·/48). Spoofer: najnowszy wynik per prefiks. RIPE w agregacie: tylko problemy ≥medium (`pusty descr` pomijany).
 - Wtyczka `kev_epss`: katalog CVE z CISA KEV (aktywnie eksploatowane) i FIRST EPSS (prawdopodobieństwo eksploatacji w 30 dni). Oba źródła publiczne, bez klucza API, pobierane raz na dobę. Dane referencyjne — nie tworzą incydentów.
 - Wtyczka `genieacs_cve`: inwentarz CPE klientów z GenieACS (TR-069 NBI) dopasowany do KEV/EPSS. Wykrywa podatne urządzenia klientów; incydent gdy external_ip CPE należy do naszego AS. Wymaga `mcs.genieacs.baseUrl/username/password`.
 - Wtyczka `blocklist_de`: listy ataków z 48 h (ssh, mail, bruteforcelogin, bots, strongips), incydent tylko dla adresów z prefiksów AS.
@@ -27,6 +26,7 @@ Format wzorowany na [Keep a Changelog](https://keepachangelog.com/).
 - RIPEstat: domyślny timeout HTTP 30 s (opcja `mcs.ripestat.httpTimeout` w WWW), limit czasu POST enrichmentu na `/ip/{ip}` 180 s.
 
 ### Removed
+- Eksperymentalny widok `/dashboard/zdrowie-as` (agregat higieny AS) — odrzucony; osobne dashboardy źródeł wystarczają.
 - Wtyczka `abusix` (płatna subskrypcja). Tabele `mcs_abusix_*` zostają w bazie.
 - Wtyczka `qrator` (API Qrator Radar płatne). Tabela `mcs_qrator_wiersze` zostaje w bazie.
 - Opcja Spamhaus DQS w DNSBL (`mcs.dnsbl.spamhausDqsKey`, `mcs.dnsbl.listaSpamhaus`). Spamhaus zen/DQS jest płatny dla ISP. Darmowa wtyczka `spamhaus` (DROP) zostaje.
