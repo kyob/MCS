@@ -330,6 +330,7 @@ class Dashboard extends BaseController
         $wgPolaczenia  = [];
         $slabeKablem   = ['sieci' => [], 'prefiksy' => []];
         $trend         = [];
+        $wgGodziny     = [];
         $alerty        = [];
         $blad          = [];
         foreach ([
@@ -339,6 +340,7 @@ class Dashboard extends BaseController
             'statystyki połączenia'     => fn () => $serwis->wgPolaczenia($filtry),
             'słabe kablem'             => fn () => $serwis->slabeKablem($filtry),
             'trend tygodniowy'         => fn () => $serwis->trendTygodniowy($filtry),
+            'pora dnia'                => fn () => $serwis->wgGodziny($filtry),
         ] as $nazwa => $wywolanie) {
             try {
                 $wynik = $wywolanie();
@@ -352,6 +354,8 @@ class Dashboard extends BaseController
                     $wgPolaczenia = is_array($wynik) ? $wynik : [];
                 } elseif ($nazwa === 'słabe kablem') {
                     $slabeKablem = is_array($wynik) ? $wynik : ['sieci' => [], 'prefiksy' => []];
+                } elseif ($nazwa === 'pora dnia') {
+                    $wgGodziny = is_array($wynik) ? $wynik : [];
                 } else {
                     $trend = is_array($wynik) ? $wynik : [];
                 }
@@ -370,6 +374,7 @@ class Dashboard extends BaseController
             'wgPolaczenia'   => $wgPolaczenia,
             'slabeKablem'    => $slabeKablem,
             'trend'          => $trend,
+            'wgGodziny'      => $wgGodziny,
             'alerty'         => $alerty,
             'raportUrl'      => $serwis->getRaportUrl(),
             'progAlertKlient' => OpcjeMcs::int('mcs.sprawdzPomiary.alertProgKlient'),

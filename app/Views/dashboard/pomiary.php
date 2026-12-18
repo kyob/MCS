@@ -11,6 +11,8 @@ $lista        = is_array($lista ?? null) ? $lista : [];
 $wgPolaczenia = is_array($wgPolaczenia ?? null) ? $wgPolaczenia : [];
 $slabeKablem  = is_array($slabeKablem ?? null) ? $slabeKablem : ['sieci' => [], 'prefiksy' => []];
 $trend        = is_array($trend ?? null) ? $trend : [];
+$wgGodziny    = is_array($wgGodziny ?? null) ? $wgGodziny : [];
+$msTxt        = static function ($v): string { return is_numeric($v) ? (string) (int) round((float) $v) : '—'; };
 $raportUrl    = trim((string) ($raportUrl ?? ''));
 $progAlertKlient = max(2, (int) ($progAlertKlient ?? 3));
 $progAlertSiec   = max(2, (int) ($progAlertSiec ?? 3));
@@ -386,6 +388,58 @@ $pct = static function (?float $v): string {
         <div class="col-12">
             <div class="card border-0 shadow-sm rounded-3">
                 <div class="card-header bg-transparent border-0 pt-3 px-3 pb-0">
+                    <h3 class="h6 mb-1">Pora dnia</h3>
+                    <p class="text-body-secondary small mb-0">Godzina pomiaru (czas polski). Wzrost czasu reakcji = mediana z max(ping przy pobieraniu, przy wysyłaniu) − ping bez obciążenia; powyżej 30 ms łącze lub węzeł się zapycha.</p>
+                </div>
+                <div class="card-body pt-3">
+                    <?php $godzZDanymi = array_values(array_filter($wgGodziny, static fn (array $g): bool => (int) ($g['liczba'] ?? 0) > 0)); ?>
+                    <?php if ($godzZDanymi === []): ?>
+                        <p class="text-body-secondary small mb-0">Brak danych w tym okresie.</p>
+                    <?php else: ?>
+                        <?php $maxG = max(1, max(array_map(static fn (array $g): int => (int) $g['liczba'], $wgGodziny))); ?>
+                        <div class="d-flex align-items-end gap-1 mb-3" style="height:72px" role="img" aria-label="Liczba pomiarów wg godziny">
+                            <?php foreach ($wgGodziny as $g): ?>
+                                <?php $hPx = (int) round((int) $g['liczba'] / $maxG * 60); $slab = $g['pct_slabych'] ?? null; ?>
+                                <div class="flex-fill text-center" title="<?= esc(sprintf('%02d:00 — pomiary: %d, %% słabych: %s', (int) $g['godzina'], (int) $g['liczba'], $pct($slab))) ?>">
+                                    <div class="mx-auto rounded-top <?= $slab !== null && (float) $slab >= 30 ? 'bg-danger' : 'bg-primary' ?>" style="width:70%;height:<?= max((int) $g['liczba'] > 0 ? 2 : 0, $hPx) ?>px"></div>
+                                    <div class="text-body-secondary" style="font-size:.65rem"><?= (int) $g['godzina'] % 3 === 0 ? (int) $g['godzina'] : '&nbsp;' ?></div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead class="table-light">
+                                <tr>
+                                    <th scope="col">Godzina</th>
+                                    <th scope="col" class="text-end">Pomiary</th>
+                                    <th scope="col" class="text-end">% słabych</th>
+                                    <th scope="col" class="text-end">Mediana ↓</th>
+                                    <th scope="col" class="text-end">Mediana ↑</th>
+                                    <th scope="col" class="text-end">Wzrost reakcji (ms)</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <?php foreach ($godzZDanymi as $g): ?>
+                                    <?php $wz = $g['med_wzrost_ms'] ?? null; ?>
+                                    <tr>
+                                        <td><?= sprintf('%02d:00–%02d:59', (int) $g['godzina'], (int) $g['godzina']) ?></td>
+                                        <td class="text-end"><?= (int) $g['liczba'] ?></td>
+                                        <td class="text-end"><?= esc($pct($g['pct_slabych'] ?? null)) ?></td>
+                                        <td class="text-end"><?= esc($mbps($g['med_down'] ?? null)) ?></td>
+                                        <td class="text-end"><?= esc($mbps($g['med_up'] ?? null)) ?></td>
+                                        <td class="text-end <?= is_numeric($wz) && (float) $wz > 30 ? 'text-danger fw-semibold' : '' ?>"><?= esc($msTxt($wz)) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-transparent border-0 pt-3 px-3 pb-0">
                     <h3 class="h6 mb-1">Słabe pomiary kablem</h3>
                     <p class="text-body-secondary small mb-0">Tylko pomiary przez kabel z planem, wg sieci LMS i prefiksu.</p>
                 </div>
@@ -508,6 +562,8 @@ $pct = static function (?float $v): string {
                             <th scope="col" class="text-end">% planu</th>
                             <th scope="col">Werdykt</th>
                             <th scope="col">Połączenie</th>
+                            <th scope="col" class="text-end" title="Ping: bez obciążenia / przy pobieraniu / przy wysyłaniu">Reakcja ms</th>
+                            <th scope="col" class="text-end" title="Przerwy w teście stabilności (30 s) / zmienność (jitter)">Stabilność</th>
                             <th scope="col">Raport</th>
                         </tr>
                         </thead>
@@ -552,6 +608,17 @@ $pct = static function (?float $v): string {
                                     <?php endif; ?>
                                 </td>
                                 <td class="small"><?= esc((string) ($w['env_conn'] ?? '') !== '' ? (string) $w['env_conn'] : '—') ?></td>
+                                <td class="text-end small text-nowrap">
+                                    <?php if (is_numeric($w['lat_idle_ms'] ?? null)): ?>
+                                        <?= esc($msTxt($w['lat_idle_ms'])) ?> / <?= esc($msTxt($w['lat_down_ms'] ?? null)) ?> / <?= esc($msTxt($w['lat_up_ms'] ?? null)) ?>
+                                    <?php else: ?>—<?php endif; ?>
+                                </td>
+                                <td class="text-end small text-nowrap">
+                                    <?php if (is_numeric($w['przerwy'] ?? null)): ?>
+                                        <span class="<?= (int) $w['przerwy'] > 0 ? 'text-danger fw-semibold' : '' ?>">przerwy: <?= (int) $w['przerwy'] ?></span>
+                                        <span class="text-body-secondary">· <?= esc($msTxt($w['jitter_ms'] ?? null)) ?> ms</span>
+                                    <?php else: ?>—<?php endif; ?>
+                                </td>
                                 <td>
                                     <?php if ($reportW !== '' && $raportUrl !== ''): ?>
                                         <a class="btn btn-sm btn-outline-secondary"
