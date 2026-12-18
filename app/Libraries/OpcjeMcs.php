@@ -121,6 +121,46 @@ final class OpcjeMcs
         $d['mcs.speedtest.httpTimeout']        = $h['timeout'];
         $d['mcs.speedtest.httpConnectTimeout'] = $h['connect'];
 
+        // --- Pomiary klientów (Sprawdź łącze) ---
+        $d['mcs.sprawdzPomiary.retencjaDni'] = [
+            'grupa' => 'Pomiary klientów', 'etykieta' => 'Retencja historii pomiarów (dni)', 'typ' => 'int', 'domyslna' => '90', 'min' => 30, 'max' => 3650,
+        ];
+        $h = $http('Pomiary klientów', 60, 10);
+        $d['mcs.sprawdzPomiary.httpTimeout']        = $h['timeout'];
+        $d['mcs.sprawdzPomiary.httpConnectTimeout'] = $h['connect'];
+        $d['mcs.sprawdzPomiary.url'] = [
+            'grupa' => 'Pomiary klientów', 'etykieta' => 'Adres API pomiarów (pełny URL do api.php)', 'typ' => 'text?', 'domyslna' => '',
+            'wzorzec'  => '/^https:\/\/[a-zA-Z0-9.\-]+(:\d+)?(\/[^\s?#]*)?$/',
+            'blad_wzorzec' => 'adres https, np. https://sprawdz.example.net/api.php',
+            'panel'    => 'pluginy',
+            'opis'     => 'np. https://sprawdz.example.net/api.php — tylko https na publicznym hoście. Edycja: Wtyczki źródeł → Pomiary klientów → Połączenie.',
+        ];
+        $d['mcs.sprawdzPomiary.token'] = [
+            'grupa'    => 'Pomiary klientów',
+            'etykieta' => 'Token API pomiarów (Bearer)',
+            'typ'      => 'secret',
+            'domyslna' => '',
+            'wzorzec'  => '/^\S{32,256}$/',
+            'opis'     => 'Edycja: Wtyczki źródeł → Pomiary klientów → Połączenie. Ten sam token co w apce pomiarów. Puste w DB = wartość z .env.',
+        ];
+        $d['mcs.sprawdzPomiary.raportUrl'] = [
+            'grupa' => 'Pomiary klientów', 'etykieta' => 'Adres strony raportu klienta (baza linku ?raport=)', 'typ' => 'text?', 'domyslna' => '',
+            'wzorzec'  => '/^https:\/\/[a-zA-Z0-9.\-]+(:\d+)?(\/[^\s?#]*)?$/',
+            'blad_wzorzec' => 'adres https, np. https://sprawdz.example.net/',
+            'panel'    => 'pluginy',
+            'opis'     => 'np. https://sprawdz.example.net/ — puste = tabela bez linku do raportu.',
+        ];
+        $d['mcs.sprawdzPomiary.alertyWlaczone'] = [
+            'grupa' => 'Pomiary klientów', 'etykieta' => 'Alerty (incydenty) z pomiarów', 'typ' => 'enum', 'domyslna' => 'tak', 'opcje' => ['tak', 'nie'],
+            'opis' => 'tak = słabe pomiary kablem tworzą incydenty klient/sieć (poza badge). Wi-Fi i pomiary bez planu nigdy nie tworzą alertów.',
+        ];
+        $d['mcs.sprawdzPomiary.alertProgKlient'] = [
+            'grupa' => 'Pomiary klientów', 'etykieta' => 'Alert klienta — min. słabych pomiarów kablem w 7 dni', 'typ' => 'int', 'domyslna' => '3', 'min' => 2, 'max' => 20,
+        ];
+        $d['mcs.sprawdzPomiary.alertProgSiec'] = [
+            'grupa' => 'Pomiary klientów', 'etykieta' => 'Alert sieci — min. różnych klientów ze słabym pomiarem kablem w 24 h (ten sam netid)', 'typ' => 'int', 'domyslna' => '3', 'min' => 2, 'max' => 50,
+        ];
+
         // --- LMS ---
         $d['mcs.lms.httpTimeout'] = [
             'grupa' => 'LMS mapowanie', 'etykieta' => 'Timeout HTTP (s)', 'typ' => 'int', 'domyslna' => '60', 'min' => 3, 'max' => 600,
@@ -626,7 +666,8 @@ final class OpcjeMcs
     {
         $out = [];
         foreach (self::definicje() as $klucz => $def) {
-            if (($def['typ'] ?? '') === 'secret') {
+            // Sekrety i dane połączenia wtyczek ('panel' => 'pluginy') edytuje się w Wtyczki źródeł, nie w Opcjach.
+            if (($def['typ'] ?? '') === 'secret' || ($def['panel'] ?? '') === 'pluginy') {
                 continue;
             }
             $odczyt                     = self::odczyt($klucz);

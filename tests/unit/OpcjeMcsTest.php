@@ -258,8 +258,8 @@ final class OpcjeMcsTest extends CIUnitTestCase
     public function testNieMaSekretowAniSciezekWWww(): void
     {
         foreach (OpcjeMcs::definicje() as $klucz => $def) {
-            if (rtrim((string) ($def['typ'] ?? ''), '?') === 'secret') {
-                continue; // edycja poza formularzem Opcji (np. modal SNDS)
+            if (rtrim((string) ($def['typ'] ?? ''), '?') === 'secret' || ($def['panel'] ?? '') === 'pluginy') {
+                continue; // edycja poza formularzem Opcji (np. modal SNDS, „Połączenie” wtyczki)
             }
             $this->assertDoesNotMatchRegularExpression(
                 '/(token|key|pass|secret|user|host|url|path|file|dir|tls|verify|credential|email|mailbox|ssh)/i',
@@ -275,6 +275,8 @@ final class OpcjeMcsTest extends CIUnitTestCase
             $this->assertArrayNotHasKey('mcs.snds.key', $opcje);
             $this->assertArrayNotHasKey('mcs.greynoise.apiKey', $opcje);
             $this->assertArrayNotHasKey('mcs.urlhaus.authKey', $opcje);
+            $this->assertArrayNotHasKey('mcs.sprawdzPomiary.url', $opcje);
+            $this->assertArrayNotHasKey('mcs.sprawdzPomiary.token', $opcje);
         }
     }
 
