@@ -44,6 +44,12 @@ final class SprawdzPomiarySerwisTest extends CIUnitTestCase
                 mobile BOOLEAN NULL,
                 report_id VARCHAR(32) NULL,
                 raw_json TEXT NULL,
+                lat_idle_ms REAL NULL,
+                lat_down_ms REAL NULL,
+                lat_up_ms REAL NULL,
+                jitter_ms REAL NULL,
+                przerwy INTEGER NULL,
+                proby INTEGER NULL,
                 created_at TEXT NOT NULL
             )",
         );
@@ -568,6 +574,65 @@ final class SprawdzPomiarySerwisTest extends CIUnitTestCase
             null,
             $httpFn,
         );
+    }
+
+    public function testSyncMapujeCzasReakcjiIStabilnosc(): void
+    {
+        $serwis = $this->serwisApi(function (): array {
+            $a = $this->wierszApi(1, '203.0.113.10', 280.0, 300.0);
+            $a += ['lat_idle_ms' => 4.44, 'lat_down_ms' => 38, 'lat_up_ms' => 12.6, 'jitter_ms' => 2.3, 'przerwy' => 1, 'proby' => 150];
+            $b = $this->wierszApi(2, '203.0.113.11', 100.0, 50.0);
+            $b += ['lat_idle_ms' => 'x', 'lat_down_ms' => -5, 'przerwy' => 99999];
+
+            return $this->odpowiedz(['ok' => true, 'pomiary' => [$a, $b]]);
+        });
+        $this->assertTrue($serwis->sync()['ok']);
+
+        $model = model(SprawdzPomiaryModel::class);
+        $w1 = $model->find(1);
+        $this->assertEqualsWithDelta(4.4, (float) $w1['lat_idle_ms'], 0.001);
+        $this->assertEqualsWithDelta(38.0, (float) $w1['lat_down_ms'], 0.001);
+        $this->assertEqualsWithDelta(12.6, (float) $w1['lat_up_ms'], 0.001);
+        $this->assertEqualsWithDelta(2.3, (float) $w1['jitter_ms'], 0.001);
+        $this->assertSame(1, (int) $w1['przerwy']);
+        $this->assertSame(150, (int) $w1['proby']);
+
+        // śmieci i wartości poza zakresem → NULL, wiersz zapisany
+        $w2 = $model->find(2);
+        $this->assertNull($w2['lat_idle_ms']);
+        $this->assertNull($w2['lat_down_ms']);
+        $this->assertNull($w2['przerwy']);
+    }
+
+    public function testWgGodziny(): void
+    {
+        $model = model(SprawdzPomiaryModel::class);
+        $tz    = new \DateTimeZone('Europe/Warsaw');
+        // dzisiejsza 21:15 w Warszawie (w oknie 30 dni), zapis w UTC
+        $wieczor = (new \DateTimeImmutable('today 21:15', $tz))->modify('-1 day')->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s') . '+00';
+        $rano    = (new \DateTimeImmutable('today 08:05', $tz))->modify('-1 day')->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s') . '+00';
+
+        $a = $this->wierszDb(1, '203.0.113.10', 100.0, 20.0, false, $wieczor) + ['lat_idle_ms' => 5.0, 'lat_down_ms' => 85.0, 'lat_up_ms' => 20.0];
+        $b = $this->wierszDb(2, '203.0.113.11', 300.0, 60.0, true, $wieczor) + ['lat_idle_ms' => 5.0, 'lat_down_ms' => 15.0, 'lat_up_ms' => null];
+        $c = $this->wierszDb(3, '203.0.113.12', 290.0, 55.0, true, $rano);
+        $model->upsertWiele([$a, $b, $c]);
+
+        $serwis = $this->serwisApi(fn (): array => $this->odpowiedz(['ok' => true, 'pomiary' => []]));
+        $g      = $serwis->wgGodziny(SprawdzPomiarySerwis::parsujFiltry(['okno' => '30']));
+
+        $this->assertCount(24, $g);
+        $this->assertSame(21, $g[21]['godzina']);
+        $this->assertSame(2, $g[21]['liczba']);
+        $this->assertSame(1, $g[21]['slabe']);
+        $this->assertEqualsWithDelta(50.0, (float) $g[21]['pct_slabych'], 0.001);
+        $this->assertEqualsWithDelta(200.0, (float) $g[21]['med_down'], 0.001);
+        // wzrosty: 80 i 10 → mediana 45
+        $this->assertEqualsWithDelta(45.0, (float) $g[21]['med_wzrost_ms'], 0.001);
+
+        $this->assertSame(1, $g[8]['liczba']);
+        $this->assertNull($g[8]['med_wzrost_ms']);
+        $this->assertSame(0, $g[3]['liczba']);
+        $this->assertNull($g[3]['pct_slabych']);
     }
 
     public function testOkBoolPostgresISqlite(): void

@@ -31,6 +31,12 @@ class SprawdzPomiaryModel extends Model
         'env_quiet',
         'mobile',
         'report_id',
+        'lat_idle_ms',
+        'lat_down_ms',
+        'lat_up_ms',
+        'jitter_ms',
+        'przerwy',
+        'proby',
         'raw_json',
         'created_at',
     ];

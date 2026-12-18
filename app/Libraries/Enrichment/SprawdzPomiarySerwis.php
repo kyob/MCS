@@ -322,6 +322,12 @@ class SprawdzPomiarySerwis
             'env_quiet'    => isset($p['env_quiet']) && is_scalar($p['env_quiet']) ? mb_substr(trim((string) $p['env_quiet']), 0, 16) : null,
             'mobile'       => $mobile,
             'report_id'    => isset($p['report_id']) && is_string($p['report_id']) && preg_match('/^[a-f0-9]{32}$/', $p['report_id']) === 1 ? $p['report_id'] : null,
+            'lat_idle_ms'  => self::liczbaWZakresie($p['lat_idle_ms'] ?? null, 0, 60000),
+            'lat_down_ms'  => self::liczbaWZakresie($p['lat_down_ms'] ?? null, 0, 60000),
+            'lat_up_ms'    => self::liczbaWZakresie($p['lat_up_ms'] ?? null, 0, 60000),
+            'jitter_ms'    => self::liczbaWZakresie($p['jitter_ms'] ?? null, 0, 60000),
+            'przerwy'      => ($v = self::liczbaWZakresie($p['przerwy'] ?? null, 0, 1000)) === null ? null : (int) $v,
+            'proby'        => ($v = self::liczbaWZakresie($p['proby'] ?? null, 0, 1000)) === null ? null : (int) $v,
             'raw_json'     => $rawJson === false ? null : $rawJson,
             'created_at'   => gmdate('Y-m-d H:i:s') . '+00',
         ];
@@ -1120,6 +1126,84 @@ class SprawdzPomiarySerwis
      *
      * @param list<float> $liczby
      */
+    private static function liczbaWZakresie(mixed $v, float $min, float $max): ?float
+    {
+        if (! is_numeric($v)) {
+            return null;
+        }
+        $f = (float) $v;
+
+        return $f < $min || $f > $max ? null : round($f, 1);
+    }
+
+    /**
+     * Statystyki wg godziny pomiaru (czas Europe/Warsaw, 0–23) w oknie filtrów: liczba pomiarów,
+     * % słabych (z planem), mediany ↓/↑ i mediana wzrostu czasu reakcji pod obciążeniem
+     * (max(lat_down, lat_up) − lat_idle). Agregacja w PHP — wynik identyczny w SQLite i PostgreSQL.
+     *
+     * @param array{okno: int, ip: string, tylko_slabe: bool} $filtry
+     *
+     * @return list<array{godzina: int, liczba: int, z_planem: int, slabe: int, pct_slabych: ?float, med_down: ?float, med_up: ?float, med_wzrost_ms: ?float}>
+     */
+    public function wgGodziny(array $filtry): array
+    {
+        $b = $this->bazowyBuilder($filtry);
+        $b->select('zmierzono_at, down_mbps, up_mbps, ok, lat_idle_ms, lat_down_ms, lat_up_ms');
+        $b->orderBy('zmierzono_at', 'DESC');
+        $b->limit(self::MAX_WIERSZY_OKNA);
+        $wiersze = $b->get()->getResultArray();
+
+        $tz = new \DateTimeZone('Europe/Warsaw');
+        $g  = [];
+        for ($h = 0; $h < 24; $h++) {
+            $g[$h] = ['liczba' => 0, 'z_planem' => 0, 'slabe' => 0, 'down' => [], 'up' => [], 'wzrost' => []];
+        }
+        foreach ($wiersze as $w) {
+            try {
+                $dt = new \DateTimeImmutable(substr((string) ($w['zmierzono_at'] ?? ''), 0, 19), new \DateTimeZone('UTC'));
+            } catch (\Throwable) {
+                continue;
+            }
+            $h = (int) $dt->setTimezone($tz)->format('G');
+            $g[$h]['liczba']++;
+            $ok = self::okBool($w['ok'] ?? null);
+            if ($ok !== null) {
+                $g[$h]['z_planem']++;
+                if ($ok === false) {
+                    $g[$h]['slabe']++;
+                }
+            }
+            if (is_numeric($w['down_mbps'] ?? null)) {
+                $g[$h]['down'][] = (float) $w['down_mbps'];
+            }
+            if (is_numeric($w['up_mbps'] ?? null)) {
+                $g[$h]['up'][] = (float) $w['up_mbps'];
+            }
+            if (is_numeric($w['lat_idle_ms'] ?? null) && (is_numeric($w['lat_down_ms'] ?? null) || is_numeric($w['lat_up_ms'] ?? null))) {
+                $idle = (float) $w['lat_idle_ms'];
+                $pod  = max(is_numeric($w['lat_down_ms'] ?? null) ? (float) $w['lat_down_ms'] : $idle,
+                    is_numeric($w['lat_up_ms'] ?? null) ? (float) $w['lat_up_ms'] : $idle);
+                $g[$h]['wzrost'][] = max(0.0, $pod - $idle);
+            }
+        }
+
+        $wynik = [];
+        foreach ($g as $h => $x) {
+            $wynik[] = [
+                'godzina'       => $h,
+                'liczba'        => $x['liczba'],
+                'z_planem'      => $x['z_planem'],
+                'slabe'         => $x['slabe'],
+                'pct_slabych'   => $x['z_planem'] > 0 ? round($x['slabe'] / $x['z_planem'] * 100, 1) : null,
+                'med_down'      => self::mediana($x['down']),
+                'med_up'        => self::mediana($x['up']),
+                'med_wzrost_ms' => self::mediana($x['wzrost']),
+            ];
+        }
+
+        return $wynik;
+    }
+
     private static function mediana(array $liczby): ?float
     {
         $n = count($liczby);

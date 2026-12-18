@@ -51,6 +51,12 @@ final class SprawdzPomiaryAlertyTest extends CIUnitTestCase
                 mobile BOOLEAN NULL,
                 report_id VARCHAR(32) NULL,
                 raw_json TEXT NULL,
+                lat_idle_ms REAL NULL,
+                lat_down_ms REAL NULL,
+                lat_up_ms REAL NULL,
+                jitter_ms REAL NULL,
+                przerwy INTEGER NULL,
+                proby INTEGER NULL,
                 created_at TEXT NOT NULL
             )",
         );

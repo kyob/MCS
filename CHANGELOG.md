@@ -5,6 +5,7 @@ Format wzorowany na [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- Pomiary klientów (`sprawdz_pomiary`): czas reakcji (ping bez obciążenia, przy pobieraniu i wysyłaniu) oraz stabilność 30 s (przerwy, jitter) w tabeli pomiarów; sekcja „Pora dnia” (pomiary, % słabych, mediany i wzrost czasu reakcji wg godziny). Migracja dodaje kolumny `lat_idle_ms`, `lat_down_ms`, `lat_up_ms`, `jitter_ms`, `przerwy`, `proby`.
 - Wtyczka `kev_epss`: katalog CVE z CISA KEV (aktywnie eksploatowane) i FIRST EPSS (prawdopodobieństwo eksploatacji w 30 dni). Oba źródła publiczne, bez klucza API, pobierane raz na dobę. Dane referencyjne — nie tworzą incydentów.
 - Wtyczka `genieacs_cve`: inwentarz CPE klientów z GenieACS (TR-069 NBI) dopasowany do KEV/EPSS. Wykrywa podatne urządzenia klientów; incydent gdy external_ip CPE należy do naszego AS. Wymaga `mcs.genieacs.baseUrl/username/password`.
 - Wtyczka `blocklist_de`: listy ataków z 48 h (ssh, mail, bruteforcelogin, bots, strongips), incydent tylko dla adresów z prefiksów AS.

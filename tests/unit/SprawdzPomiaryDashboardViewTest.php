@@ -229,6 +229,44 @@ final class SprawdzPomiaryDashboardViewTest extends CIUnitTestCase
         $this->assertStringContainsString('75,0%', $html);
     }
 
+    public function testWidokPoraDniaICzasReakcji(): void
+    {
+        $godziny = [];
+        for ($h = 0; $h < 24; $h++) {
+            $godziny[] = ['godzina' => $h, 'liczba' => 0, 'z_planem' => 0, 'slabe' => 0, 'pct_slabych' => null, 'med_down' => null, 'med_up' => null, 'med_wzrost_ms' => null];
+        }
+        $godziny[21] = ['godzina' => 21, 'liczba' => 4, 'z_planem' => 4, 'slabe' => 2, 'pct_slabych' => 50.0, 'med_down' => 120.0, 'med_up' => 30.0, 'med_wzrost_ms' => 64.5];
+        $html = view('dashboard/pomiary', [
+            'title'      => 'Pomiary klientów — MCS',
+            'navAktywny' => 'pomiary',
+            'email'      => 'op@example.com',
+            'rola'       => 'operator',
+            'flashBlad'  => null,
+            'flashOk'    => null,
+            'filtry'     => ['okno' => 30, 'ip' => '', 'tylko_slabe' => false],
+            'kpi'        => ['okno_dni' => 30, 'liczba_pomiarow' => 1, 'liczba_ip' => 1, 'liczba_ok' => 1, 'liczba_slabe' => 0, 'liczba_bez_planu' => 0, 'mediana_down' => 280.0, 'mediana_up' => 300.0],
+            'lista'      => [[
+                'zmierzono_at' => '2026-12-18 10:00:00+00', 'ip' => '203.0.113.10', 'abonent' => null, 'komputer' => null,
+                'down_mbps' => 280.0, 'up_mbps' => 300.0, 'plan' => '300/300', 'pct_down' => 93, 'pct_up' => 100, 'ok' => true,
+                'env_conn' => 'cable', 'report_id' => null,
+                'lat_idle_ms' => 4.4, 'lat_down_ms' => 38.0, 'lat_up_ms' => 12.6, 'jitter_ms' => 2.3, 'przerwy' => 3, 'proby' => 150,
+            ]],
+            'wgPolaczenia' => [],
+            'trend'      => [],
+            'wgGodziny'  => $godziny,
+            'slabeKablem' => ['sieci' => [], 'prefiksy' => []],
+            'raportUrl'  => '',
+        ]);
+
+        $this->assertStringContainsString('Pora dnia', $html);
+        $this->assertStringContainsString('21:00–21:59', $html);
+        $this->assertStringNotContainsString('03:00–03:59', $html); // godziny bez pomiarów pominięte w tabeli
+        $this->assertMatchesRegularExpression('/text-danger fw-semibold">\\s*65\\s*</', $html);
+        $this->assertStringContainsString('Reakcja ms', $html);
+        $this->assertMatchesRegularExpression('#4\\s*/\\s*38\\s*/\\s*13#', $html);
+        $this->assertStringContainsString('przerwy: 3', $html);
+    }
+
     public function testWidokPustyStanStatystyk(): void
     {
         $html = view('dashboard/pomiary', [
