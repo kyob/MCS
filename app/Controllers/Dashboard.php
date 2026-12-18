@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Libraries\Dashboard\EksportCsv;
 use App\Libraries\DashboardFiltry;
 use App\Libraries\Enrichment\SpeedtestSerwis;
+use App\Libraries\Enrichment\SprawdzPomiarySerwis;
 use App\Libraries\KolejkaDnia;
 use App\Libraries\KontekstIp;
 use App\Libraries\OpcjeMcs;
@@ -300,6 +301,79 @@ class Dashboard extends BaseController
             'agregaty'       => $agregaty,
             'dzienne'        => $dzienne,
             'anomalie'       => $anomalie,
+        ]));
+    }
+
+    /**
+     * Pomiary klientów z apki „Sprawdź łącze” — enrichment poza indeksem/badge.
+     * Filtry: okno (7/30/90), fragment IP, tylko słabe (ok=false).
+     */
+    public function pomiary()
+    {
+        $filtry = SprawdzPomiarySerwis::parsujFiltry($this->request->getGet() ?? []);
+        $serwis = new SprawdzPomiarySerwis();
+
+        // Osobne try/catch per sekcja (jak speedtest): jedna padnięta sekcja nie zeruje pozostałych.
+        $pustyKpi = [
+            'okno_dni'         => $filtry['okno'],
+            'liczba_pomiarow'  => 0,
+            'liczba_ip'        => 0,
+            'liczba_ok'        => 0,
+            'liczba_slabe'     => 0,
+            'liczba_bez_planu' => 0,
+            'mediana_down'     => null,
+            'mediana_up'       => null,
+        ];
+
+        $kpi           = $pustyKpi;
+        $lista         = [];
+        $wgPolaczenia  = [];
+        $slabeKablem   = ['sieci' => [], 'prefiksy' => []];
+        $trend         = [];
+        $alerty        = [];
+        $blad          = [];
+        foreach ([
+            'alerty'                   => fn () => $serwis->aktywneAlerty(),
+            'KPI'                      => fn () => $serwis->kpi($filtry),
+            'lista'                    => fn () => $serwis->lista($filtry),
+            'statystyki połączenia'     => fn () => $serwis->wgPolaczenia($filtry),
+            'słabe kablem'             => fn () => $serwis->slabeKablem($filtry),
+            'trend tygodniowy'         => fn () => $serwis->trendTygodniowy($filtry),
+        ] as $nazwa => $wywolanie) {
+            try {
+                $wynik = $wywolanie();
+                if ($nazwa === 'alerty') {
+                    $alerty = is_array($wynik) ? $wynik : [];
+                } elseif ($nazwa === 'KPI') {
+                    $kpi = is_array($wynik) ? $wynik : $pustyKpi;
+                } elseif ($nazwa === 'lista') {
+                    $lista = is_array($wynik) ? $wynik : [];
+                } elseif ($nazwa === 'statystyki połączenia') {
+                    $wgPolaczenia = is_array($wynik) ? $wynik : [];
+                } elseif ($nazwa === 'słabe kablem') {
+                    $slabeKablem = is_array($wynik) ? $wynik : ['sieci' => [], 'prefiksy' => []];
+                } else {
+                    $trend = is_array($wynik) ? $wynik : [];
+                }
+            } catch (\Throwable) {
+                $blad[] = $nazwa;
+            }
+        }
+        $blad = $blad === [] ? null : 'Nie udało się pobrać sekcji: ' . implode(', ', $blad) . '.';
+
+        return view('dashboard/pomiary', $this->daneWidoku('pomiary', [
+            'filtry'         => $filtry,
+            'pokazWyczysc'   => $filtry !== SprawdzPomiarySerwis::parsujFiltry([]),
+            'blad'           => $blad,
+            'kpi'            => $kpi,
+            'lista'          => $lista,
+            'wgPolaczenia'   => $wgPolaczenia,
+            'slabeKablem'    => $slabeKablem,
+            'trend'          => $trend,
+            'alerty'         => $alerty,
+            'raportUrl'      => $serwis->getRaportUrl(),
+            'progAlertKlient' => OpcjeMcs::int('mcs.sprawdzPomiary.alertProgKlient'),
+            'progAlertSiec'   => OpcjeMcs::int('mcs.sprawdzPomiary.alertProgSiec'),
         ]));
     }
 
@@ -1244,6 +1318,7 @@ class Dashboard extends BaseController
             'kolejka'           => 'Kolejka dnia — MCS',
             'incydenty'         => 'Ostatnie incydenty — MCS',
             'speedtest'         => 'Speedtest — MCS',
+            'pomiary'           => 'Pomiary klientów — MCS',
             'dnsbl'             => 'DNSBL AS — MCS',
             'spamhaus'          => 'Spamhaus DROP — MCS',
             'threatfox'         => 'ThreatFox IOC — MCS',

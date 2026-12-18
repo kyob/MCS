@@ -96,6 +96,11 @@ class PluginSeeder
             'opis'   => 'Historia testów Speedtest Servers reporting (portal Ookla lub CSV). Filtr prefiksów naszego AS, agregaty /24 na /dashboard/speedtest (Ookla anonimizuje do *.0), poza indeksem badge.',
         ],
         [
+            'zrodlo' => 'sprawdz_pomiary',
+            'nazwa'  => 'Sprawdź łącze — pomiary',
+            'opis'   => 'Pomiary prędkości klientów z apki „Sprawdź łącze” (API JSON, Bearer). Historia w mcs_sprawdz_pomiary, widok /dashboard/pomiary z LEFT JOIN do mapowania LMS, poza indeksem badge. Słabe pomiary kablem tworzą incydenty klient/sieć (poza badge); Wi-Fi bez alertów.',
+        ],
+        [
             'zrodlo' => 'wazuh',
             'nazwa'  => 'Wazuh',
             'opis'   => 'Własna telemetria serwerów (Wazuh SIEM): IP klientów naszego AS, które spamują lub atakują nasze serwery (SMTP/SSH/WWW). Eksport przez SSH forced command.',

@@ -29,7 +29,7 @@ $mozePanelAdmin = \App\Libraries\Rola::mozePanelAdmin($rolaKod);
 $mozeUzytkownicy = \App\Libraries\Rola::mozeUzytkownicy($rolaKod);
 // Zmienna $wtyczkiMenu pozwala podać dane w testach.
 $wtyczkiMenu = $wtyczkiMenu
-    ?? (! empty($email) ? \App\Libraries\WidocznoscWtyczek::menu() : ['speedtest' => true, 'threatfox' => true, 'ioda' => true, 'rpki' => true]);
+    ?? (! empty($email) ? \App\Libraries\WidocznoscWtyczek::menu() : ['speedtest' => true, 'sprawdz_pomiary' => true, 'threatfox' => true, 'ioda' => true, 'rpki' => true]);
 ?>
 
 <nav class="navbar navbar-expand-lg bg-body border-bottom shadow-sm sticky-top">
@@ -47,7 +47,7 @@ $wtyczkiMenu = $wtyczkiMenu
                 <?php
                 $navDashboard = in_array($nav, [
                     'dashboard', 'kolejka', 'problematyczne-ip', 'incydenty',
-                    'speedtest', 'dnsbl', 'spamhaus', 'threatfox', 'genieacs', 'ioda', 'rpki',
+                    'speedtest', 'pomiary', 'dnsbl', 'spamhaus', 'threatfox', 'genieacs', 'ioda', 'rpki',
                     'ptr_check', 'ripe_audit', 'siec_skan', 'shadowserver_api',
                 ], true);
                 ?>
@@ -78,6 +78,12 @@ $wtyczkiMenu = $wtyczkiMenu
                         <li>
                             <a class="dropdown-item<?= $nav === 'speedtest' ? ' active' : '' ?>"
                                href="<?= site_url('dashboard/speedtest') ?>">Speedtest</a>
+                        </li>
+                        <?php endif; ?>
+                        <?php if (! empty($wtyczkiMenu['sprawdz_pomiary'])): ?>
+                        <li>
+                            <a class="dropdown-item<?= $nav === 'pomiary' ? ' active' : '' ?>"
+                               href="<?= site_url('dashboard/pomiary') ?>">Pomiary klientów</a>
                         </li>
                         <?php endif; ?>
                         <li>

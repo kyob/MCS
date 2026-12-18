@@ -183,6 +183,13 @@
                                             <i class="bi bi-key me-1" aria-hidden="true"></i>Klucz
                                         </button>
                                     <?php endif; ?>
+                                    <?php if ($zrodlo === 'sprawdz_pomiary'): ?>
+                                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                                data-bs-toggle="modal" data-bs-target="#modalSprawdzPomiaryPolaczenie"
+                                                title="Adres API, token i strona raportu">
+                                            <i class="bi bi-plug me-1" aria-hidden="true"></i>Połączenie
+                                        </button>
+                                    <?php endif; ?>
                                     <?php if ($zrodlo === 'genieacs_cve'): ?>
                                         <button type="button" class="btn btn-sm btn-outline-primary"
                                                 data-bs-toggle="modal" data-bs-target="#modalGenieacsPolaczenie"
@@ -472,6 +479,76 @@ $genieacsPassword = is_array($genieacs['password'] ?? null) ? $genieacs['passwor
                         <?php endif; ?>
                         — puste pole usuwa hasło z panelu.
                     </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Zapisz połączenie
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<?php
+$sp = is_array($sprawdzPomiary ?? null) ? $sprawdzPomiary : [];
+$spUrl = is_array($sp['url'] ?? null) ? $sp['url'] : ['wartosc' => '', 'zrodlo' => 'env'];
+$spRaport = is_array($sp['raportUrl'] ?? null) ? $sp['raportUrl'] : ['wartosc' => '', 'zrodlo' => 'env'];
+$spToken = is_array($sp['token'] ?? null) ? $sp['token'] : ['ustawiony' => false, 'zrodlo' => 'env', 'skrot' => ''];
+?>
+<div class="modal fade" id="modalSprawdzPomiaryPolaczenie" tabindex="-1" aria-labelledby="modalSprawdzPomiaryPolaczenieLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" action="<?= site_url('admin/pluginy/sprawdz-pomiary-polaczenie') ?>" class="modal-content">
+            <?= csrf_field() ?>
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="modalSprawdzPomiaryPolaczenieLabel">Połączenie — Pomiary klientów</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-body-secondary">
+                    Dane z panelu mają pierwszeństwo przed <code>.env</code>. Puste pole adresu wraca do wartości z <code>.env</code>.
+                </p>
+                <div class="mb-3">
+                    <label class="form-label" for="mcs_sprawdz_pomiary_url">Adres API pomiarów</label>
+                    <input type="text" class="form-control font-monospace" id="mcs_sprawdz_pomiary_url"
+                           name="mcs_sprawdz_pomiary_url" autocomplete="off"
+                           placeholder="https://sprawdz.example.net/api.php"
+                           value="<?= esc($spUrl['wartosc'], 'attr') ?>">
+                    <div class="form-text">Pełny adres https do api.php, host publiczny. Źródło: <?= esc($spUrl['zrodlo']) ?>.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="mcs_sprawdz_pomiary_token">Token API</label>
+                    <div class="input-group">
+                        <input type="password" class="form-control font-monospace" id="mcs_sprawdz_pomiary_token"
+                               name="mcs_sprawdz_pomiary_token" autocomplete="off" placeholder="wklej token (min. 32 znaki)">
+                        <button type="button" class="btn btn-outline-secondary" data-sekret-toggle="mcs_sprawdz_pomiary_token"
+                                title="Pokaż / ukryj" aria-label="Pokaż lub ukryj token">
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="form-text">
+                        Status:
+                        <?php if ($spToken['ustawiony']): ?>
+                            <span class="badge text-bg-success"><?= esc($spToken['zrodlo']) ?></span>
+                            <?php if ($spToken['skrot'] !== ''): ?><code class="ms-1"><?= esc($spToken['skrot']) ?></code><?php endif; ?>
+                        <?php else: ?>
+                            <span class="badge text-bg-secondary">nie ustawiony</span>
+                        <?php endif; ?>
+                        — puste pole zostawia obecny token.
+                    </div>
+                    <div class="form-check mt-1">
+                        <input class="form-check-input" type="checkbox" value="1" id="usun_token_sp" name="usun_token">
+                        <label class="form-check-label small" for="usun_token_sp">Usuń token z panelu</label>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="mcs_sprawdz_pomiary_raport_url">Adres strony raportu klienta</label>
+                    <input type="text" class="form-control font-monospace" id="mcs_sprawdz_pomiary_raport_url"
+                           name="mcs_sprawdz_pomiary_raport_url" autocomplete="off"
+                           placeholder="https://sprawdz.example.net/"
+                           value="<?= esc($spRaport['wartosc'], 'attr') ?>">
+                    <div class="form-text">Baza linku <code>?raport=</code>. Puste = tabela bez linku do raportu. Źródło: <?= esc($spRaport['zrodlo']) ?>.</div>
                 </div>
             </div>
             <div class="modal-footer">

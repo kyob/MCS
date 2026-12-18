@@ -23,6 +23,7 @@ class EtykietyUi
         'dnsbl'              => 'DNSBL',
         'spoofer'            => 'CAIDA Spoofer',
         'speedtest'          => 'Speedtest',
+        'sprawdz_pomiary'    => 'Pomiary klientów',
         'wazuh'              => 'Wazuh',
         'spamhaus'           => 'Spamhaus DROP',
         'threatfox'          => 'ThreatFox',

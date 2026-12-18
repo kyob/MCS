@@ -11,6 +11,7 @@ $routes->get('dashboard/kolejka', 'Dashboard::kolejka');
 $routes->get('dashboard/incydenty', 'Dashboard::incydenty');
 $routes->get('dashboard/incydenty/eksport.csv', 'Dashboard::incydentyEksportCsv');
 $routes->get('dashboard/speedtest', 'Dashboard::speedtest');
+$routes->get('dashboard/pomiary', 'Dashboard::pomiary');
 $routes->get('dashboard/dnsbl', 'Dashboard::dnsbl');
 $routes->post('dashboard/dnsbl/skan', 'Dashboard::dnsblSkan');
 $routes->get('dashboard/dnsbl/status/(:num)', 'Dashboard::dnsblStatus/$1');
@@ -66,6 +67,7 @@ $routes->group('admin', ['filter' => 'mcsRola:admin,superadmin'], static functio
     $routes->post('pluginy/snds-klucz', 'Admin\Pluginy::zapiszKluczSnds');
     $routes->post('pluginy/klucz', 'Admin\Pluginy::zapiszKluczZrodla');
     $routes->post('pluginy/genieacs-polaczenie', 'Admin\Pluginy::zapiszGenieacs');
+    $routes->post('pluginy/sprawdz-pomiary-polaczenie', 'Admin\Pluginy::zapiszSprawdzPomiary');
     $routes->get('ustawienia', 'Admin\Ustawienia::index');
     $routes->post('ustawienia', 'Admin\Ustawienia::zapisz');
     $routes->post('ustawienia/przywroc-domyslne', 'Admin\Ustawienia::przywrocDomyslne');

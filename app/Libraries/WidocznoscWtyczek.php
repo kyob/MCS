@@ -3,6 +3,7 @@
 namespace App\Libraries;
 
 use App\Libraries\Enrichment\SpeedtestSerwis;
+use App\Libraries\Enrichment\SprawdzPomiarySerwis;
 
 /**
  * Które wtyczki wymagające klucza / pliku testowego są skonfigurowane.
@@ -13,12 +14,13 @@ final class WidocznoscWtyczek
     /**
      * Pozycje menu przeglądu zależne od konfiguracji.
      *
-     * @return array{speedtest: bool, threatfox: bool}
+     * @return array{speedtest: bool, sprawdz_pomiary: bool, threatfox: bool}
      */
     public static function menu(): array
     {
         return [
             'speedtest' => self::bezpiecznie(static fn (): bool => (new SpeedtestSerwis())->tryb() !== 'brak_konfiguracji'),
+            'sprawdz_pomiary' => self::bezpiecznie(static fn (): bool => (new SprawdzPomiarySerwis())->tryb() !== 'brak_konfiguracji'),
             'threatfox' => self::bezpiecznie(static fn (): bool => trim(OpcjeMcs::tekst('mcs.threatfox.authKey'), " \t\n\r\0\x0B'\"") !== ''),
             'genieacs_cve' => self::bezpiecznie(static fn (): bool => trim(OpcjeMcs::tekst('mcs.genieacs.nbi'), " \t\n\r\0\x0B'\"") !== ''),
             'ioda' => true, // IODA: darmowe API, bez klucza

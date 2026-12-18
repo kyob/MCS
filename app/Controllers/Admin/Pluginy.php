@@ -91,6 +91,11 @@ class Pluginy extends BaseController
                 'username' => OpcjeMcs::odczyt('mcs.genieacs.login'),
                 'password' => $this->stanKlucza('mcs.genieacs.password'),
             ],
+            'sprawdzPomiary' => [
+                'url'       => OpcjeMcs::odczyt('mcs.sprawdzPomiary.url'),
+                'raportUrl' => OpcjeMcs::odczyt('mcs.sprawdzPomiary.raportUrl'),
+                'token'     => $this->stanKlucza('mcs.sprawdzPomiary.token'),
+            ],
         ]);
     }
 
@@ -218,6 +223,42 @@ class Pluginy extends BaseController
         return redirect()->to('/admin/pluginy')->with(
             'komunikat',
             'Zapisano dane połączenia GenieACS. Puste pole wraca do wartości z .env. Uruchom „Pobierz teraz”.',
+        );
+    }
+
+    /**
+     * Połączenie wtyczki Pomiary klientów: adres API, adres strony raportu, token.
+     * Puste pole tokenu = bez zmian; checkbox usun_token usuwa token z panelu (wraca .env).
+     */
+    public function zapiszSprawdzPomiary()
+    {
+        $wartosci = [
+            'mcs.sprawdzPomiary.url'       => trim((string) $this->request->getPost('mcs_sprawdz_pomiary_url')),
+            'mcs.sprawdzPomiary.raportUrl' => trim((string) $this->request->getPost('mcs_sprawdz_pomiary_raport_url')),
+        ];
+        $token = trim((string) $this->request->getPost('mcs_sprawdz_pomiary_token'));
+        if ((string) $this->request->getPost('usun_token') === '1') {
+            $wartosci['mcs.sprawdzPomiary.token'] = '';
+        } elseif ($token !== '') {
+            $wartosci['mcs.sprawdzPomiary.token'] = $token;
+        }
+
+        $wynik = OpcjeMcs::zapisz(model(UstawieniaModel::class), $wartosci);
+        if (! $wynik['ok']) {
+            $blad = $wynik['bledy']['_'] ?? 'Nie udało się zapisać połączenia.';
+            foreach ($wynik['bledy'] as $k => $b) {
+                if ($k !== '_' && $b !== '') {
+                    $blad = $k === 'mcs.sprawdzPomiary.token' ? 'Token ma mieć od 32 do 256 znaków, bez spacji.' : $b;
+                    break;
+                }
+            }
+
+            return redirect()->to('/admin/pluginy')->with('blad', $blad);
+        }
+
+        return redirect()->to('/admin/pluginy')->with(
+            'komunikat',
+            'Pomiary klientów: zapisano połączenie. Uruchom „Pobierz teraz”.',
         );
     }
 
