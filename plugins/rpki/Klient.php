@@ -6,9 +6,11 @@ namespace McsPluginy\rpki;
  * Klient RIPEstat dla walidacji RPKI/ROA i widoczności prefiksów — darmowe, bez klucza.
  *
  * - rpki-validation: GET {baza}/rpki-validation/data.json?resource=AS{n}&prefix={prefix}
- *   → data.status: valid | invalid | not_found (validator: routinator)
- * - routing-status:  GET {baza}/routing-status/data.json?resource={prefix}
- *   → data.visibility.v4.ris_peers_seeing / total_ris_peers
+ *   → data.status: valid | invalid_asn | invalid_length | unknown (validator: routinator);
+ *     invalid_asn/invalid_length → invalid, unknown → not_found; stare invalid/not_found także obsługiwane
+ * - routing-status:  GET {baza}/routing-status/data.json?resource={prefix}&min_peers_seeing=0
+ *   → data.visibility.v4/v6.ris_peers_seeing / total_ris_peers (BIEŻĄCA widoczność);
+ *     announced wyliczane z ris_peers_seeing, NIE z historycznego first_seen/last_seen
  *
  * @see https://stat.ripe.net/docs/data_api
  */
@@ -60,12 +62,32 @@ class Klient
 
             return ['ok' => false, 'status' => null, 'roa_origin' => null, 'roa_maxlen' => null, 'blad' => 'rpki-validation: ' . $err];
         }
+        $surowyStatus = isset($data['status']) && is_string($data['status']) ? strtolower(trim($data['status'])) : '';
+        $mapaStatusow = [
+            'valid'          => 'valid',
+            'invalid'        => 'invalid',
+            'invalid_asn'    => 'invalid',
+            'invalid_length' => 'invalid',
+            'not_found'      => 'not_found',
+            'unknown'        => 'not_found',
+        ];
+        if (! isset($mapaStatusow[$surowyStatus])) {
+            return [
+                'ok'         => false,
+                'status'     => null,
+                'roa_origin' => null,
+                'roa_maxlen' => null,
+                'blad'       => 'rpki-validation: brak lub nieznany status',
+            ];
+        }
+        $status = $mapaStatusow[$surowyStatus];
+
         $roas  = $data['validating_roas'] ?? [];
         $roa   = is_array($roas) && $roas !== [] ? $roas[0] : [];
 
         return [
             'ok'         => true,
-            'status'     => isset($data['status']) ? (string) $data['status'] : null,
+            'status'     => $status,
             'roa_origin' => isset($roa['origin']) ? (string) $roa['origin'] : null,
             'roa_maxlen' => isset($roa['max_length']) ? (int) $roa['max_length'] : null,
             'blad'       => '',
@@ -75,11 +97,17 @@ class Klient
     /**
      * Widoczność prefiksu w RIS (routing-status).
      *
+     * announced wyliczane z BIEŻĄCEJ widoczności (visibility.v4/v6.ris_peers_seeing > 0),
+     * nie z historycznego first_seen. Brak lub uszkodzenie danych bieżącej widoczności
+     * daje ok=false (błąd API, nie werdykt „czysto” ani „prefiks nieogłoszony”).
+     *
      * @return array{ok: bool, announced: ?bool, ris_peers: ?int, ris_total: ?int, blad: string}
      */
     public function routingStatus(string $prefix): array
     {
-        $url = $this->baza . '/routing-status/data.json?resource=' . rawurlencode($prefix);
+        // Jawny min_peers_seeing=0: domyślny próg 10 w RIPEstat wyklucza słabo widoczne
+        // ogłoszenia (prefiks widziany przez <10 peerów miałby zaniżone ris_peers_seeing).
+        $url = $this->baza . '/routing-status/data.json?resource=' . rawurlencode($prefix) . '&min_peers_seeing=0';
         $r   = $this->get($url);
         if (! $r['ok']) {
             return ['ok' => false, 'announced' => null, 'ris_peers' => null, 'ris_total' => null, 'blad' => $r['blad']];
@@ -90,15 +118,27 @@ class Klient
             return ['ok' => false, 'announced' => null, 'ris_peers' => null, 'ris_total' => null, 'blad' => 'routing-status: nieprawidłowy JSON'];
         }
         // Dla prefiksu IPv6 widoczność czytamy z visibility.v6 (v4 będzie 0/0).
-        $adres = explode('/', $prefix)[0];
+        $adres  = explode('/', $prefix)[0];
         $wersja = filter_var($adres, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? 'v6' : 'v4';
-        $vis = $data['visibility'][$wersja] ?? null;
+        $vis    = $data['visibility'][$wersja] ?? null;
+        $peers  = is_array($vis) && is_numeric($vis['ris_peers_seeing'] ?? null) ? (int) $vis['ris_peers_seeing'] : null;
+        $total  = is_array($vis) && is_numeric($vis['total_ris_peers'] ?? null) ? (int) $vis['total_ris_peers'] : null;
+
+        if ($peers === null || $total === null || $peers < 0 || $total <= 0 || $peers > $total) {
+            return [
+                'ok'        => false,
+                'announced' => null,
+                'ris_peers' => null,
+                'ris_total' => null,
+                'blad'      => 'routing-status: nieprawidłowe dane bieżącej widoczności',
+            ];
+        }
 
         return [
             'ok'        => true,
-            'announced' => ($data['first_seen'] ?? null) !== null,
-            'ris_peers' => is_array($vis) ? (int) ($vis['ris_peers_seeing'] ?? 0) : null,
-            'ris_total' => is_array($vis) ? (int) ($vis['total_ris_peers'] ?? 0) : null,
+            'announced' => $peers > 0,
+            'ris_peers' => $peers,
+            'ris_total' => $total,
             'blad'      => '',
         ];
     }

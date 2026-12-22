@@ -196,7 +196,13 @@ class Serwis
         $bazowe = ['typ' => $typ, 'klucz' => $klucz, 'descr' => $descr, 'abuse_c' => $abuseC, 'roa_status' => $roaStatus, 'problem' => false, 'problem_opis' => '', 'waga' => '', 'kategoria' => 'ripe'];
 
         // priorytety: abuse-c > RPKI invalid > brak ROA > pusty descr; jeden problem na obiekt
-        if ($abuseC !== null && trim($abuseC) === '') {
+        // abuse-c: pusty string LUB nieobecny atrybut (Klient zwraca null). Null liczy się jako
+        // brak tylko dla aut-num/org (zgodnie z docblockiem klasy); route przekazuje null celowo
+        // (atrybut niebadany), a inetnum dziedziczy abuse-c org-a — semantyka route/inetnum bez zmian.
+        $brakAbuseC = $abuseC === null
+            ? in_array($typ, ['aut-num', 'org'], true)
+            : trim($abuseC) === '';
+        if ($brakAbuseC) {
             return array_merge($bazowe, ['problem' => true, 'problem_opis' => 'brak abuse-c', 'waga' => 'high', 'kategoria' => 'abuse']);
         }
         if ($roaStatus === 'invalid') {

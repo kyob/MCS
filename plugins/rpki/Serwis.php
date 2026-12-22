@@ -75,6 +75,9 @@ class Serwis
 
         $this->zapiszStan(['ostatnia_proba_at' => self::fmt($teraz)]);
 
+        $zapisanoPrefiksy  = null;
+        $zapisanoIncydenty = null;
+
         try {
             $cidry = array_values(array_filter(array_map('trim', ($this->naszeCidry)())));
             if ($cidry === []) {
@@ -97,7 +100,7 @@ class Serwis
                     continue;
                 }
 
-                [$problem, $opis, $waga, $kategoria] = $this->ocen($roa, $rs);
+                [$problem, $opis, $waga, $kategoria, $kluczProblemu] = $this->ocen($roa, $rs);
                 if ($problem) {
                     $problemy++;
                 }
@@ -111,6 +114,7 @@ class Serwis
                     'ris_total'     => $rs['ris_total'],
                     'problem'       => $problem,
                     'problem_opis'  => $opis,
+                    'klucz_problemu' => $kluczProblemu,
                     'waga'          => $waga,
                     'kategoria'     => $kategoria,
                     'sprawdzone_at' => self::fmt($teraz),
@@ -127,6 +131,15 @@ class Serwis
             }
 
             $incydenty = $this->zapiszPrefiksy($teraz, $wiersze);
+            $zapisanoPrefiksy  = count($wiersze);
+            $zapisanoIncydenty = $incydenty;
+            if ($bledyApi !== []) {
+                throw new \RuntimeException(sprintf(
+                    'rpki: API błędy=%d (%s)',
+                    count($bledyApi),
+                    implode('; ', array_slice($bledyApi, 0, 3)),
+                ));
+            }
 
             $msg = sprintf(
                 'RPKI %s: prefiksy=%d, problemy=%d, incydenty=%d (ASN %s)',
@@ -136,14 +149,6 @@ class Serwis
                 $incydenty,
                 $asn,
             );
-            if ($bledyApi !== []) {
-                $msg .= sprintf(
-                    '; API błędy=%d (%s)',
-                    count($bledyApi),
-                    implode('; ', array_slice($bledyApi, 0, 3)),
-                );
-            }
-
             $this->zapiszStan([
                 'ostatnie_ok_at' => self::fmt($teraz),
                 'nastepne_po'    => self::fmt($teraz + self::MIN_ODSTEP_S),
@@ -166,40 +171,57 @@ class Serwis
                 'ostatni_blad_at' => self::fmt($teraz),
                 'nastepne_po'     => self::fmt($po),
             ]);
-            $this->historia($teraz, 'blad', null, null, $bladUi);
 
-            return ['status' => 'blad', 'msg' => $bladUi . ' — wynik bez zmian, ponowna próba po ' . gmdate('Y-m-d H:i', $po) . ' UTC'];
+            $historiaPrefiksy  = null;
+            $historiaProblemy  = null;
+            $msg               = $bladUi;
+            if ($zapisanoPrefiksy !== null) {
+                $historiaPrefiksy = $zapisanoPrefiksy;
+                $historiaProblemy = $problemy ?? null;
+                $msg .= sprintf(' — zapisano prefiksy=%d, incydenty=%d', $zapisanoPrefiksy, $zapisanoIncydenty ?? 0);
+            } else {
+                $msg .= ' — wynik bez zmian';
+            }
+            $msg .= ', ponowna próba po ' . gmdate('Y-m-d H:i', $po) . ' UTC';
+
+            $this->historia($teraz, 'blad', $historiaPrefiksy, $historiaProblemy, $bladUi);
+
+            return ['status' => 'blad', 'msg' => $msg];
         }
     }
 
     /**
-     * Ocena wyniku per prefiks: czy problem, opis, waga, kategoria.
+     * Ocena wyniku per prefiks: problem, opis, waga, kategoria i stabilny klucz deduplikacji.
      *
      * @param array{status: ?string} $roa
      * @param array{announced: ?bool, ris_peers: ?int, ris_total: ?int} $rs
      *
-     * @return array{0: bool, 1: string, 2: string, 3: string}
+     * @return array{0: bool, 1: string, 2: string, 3: string, 4: string}
      */
     public function ocen(array $roa, array $rs): array
     {
         $status = (string) ($roa['status'] ?? '');
         if ($status === 'invalid') {
-            return [true, 'RPKI invalid (ROA nie pokrywa ogłoszenia)', 'critical', 'hijack'];
+            $opis = 'RPKI invalid (ROA nie pokrywa ogłoszenia)';
+
+            return [true, $opis, 'critical', 'hijack', $opis];
         }
         if ($rs['announced'] === false) {
-            return [true, 'prefiks nieogłoszony w BGP (brak w RIS)', 'high', 'hijack'];
+            $opis = 'prefiks nieogłoszony w BGP (brak w RIS)';
+
+            return [true, $opis, 'high', 'hijack', $opis];
         }
         $peers = $rs['ris_peers'];
         $total = $rs['ris_total'];
         if ($peers !== null && $total !== null && $total > 0 && $peers * 2 < $total) {
-            return [true, sprintf('niska widoczność RIS: %d/%d peerów', $peers, $total), 'high', 'other'];
+            return [true, sprintf('niska widoczność RIS: %d/%d peerów', $peers, $total), 'high', 'other', 'niska widoczność RIS'];
         }
         if ($status === 'not_found') {
             // Brak ROA nie jest incydentem sam w sobie (wielu ISP nie ma ROA), ale warto wiedzieć — bez incydentu.
-            return [false, 'brak ROA (not_found)', '', ''];
+            return [false, 'brak ROA (not_found)', '', '', 'brak ROA (not_found)'];
         }
 
-        return [false, '', '', ''];
+        return [false, '', '', '', ''];
     }
 
     /**
@@ -232,7 +254,7 @@ class Serwis
             if ($w['problem']) {
                 $daneIncydenty[] = [
                     'zrodlo'           => self::ZRODLO,
-                    'klucz_dedupu'     => self::ZRODLO . '|' . $w['prefix'] . '|' . $w['problem_opis'],
+                    'klucz_dedupu'     => self::ZRODLO . '|' . $w['prefix'] . '|' . $w['klucz_problemu'],
                     'podmiot_typ'      => 'prefix',
                     'podmiot'          => (string) $w['prefix'],
                     'zaobserwowano_at' => self::fmt($teraz),

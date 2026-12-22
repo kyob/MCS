@@ -76,7 +76,7 @@ final class RpkiSerwisTest extends CIUnitTestCase
         parent::tearDown();
     }
 
-    public function testCzesciowySukcesZapisujeUdanePrefiksy(): void
+    public function testCzesciowySukcesZapisujeUdanePrefiksyAleRaportujeBlad(): void
     {
         $http = static function (string $url): array {
             if (str_contains($url, '1.0.0.0')) {
@@ -98,16 +98,21 @@ final class RpkiSerwisTest extends CIUnitTestCase
 
         $wynik = $this->serwis($http, ['1.0.0.0/24', '2.0.0.0/24'])->uruchom();
 
-        $this->assertSame('ok', $wynik['status'], $wynik['msg']);
-        $this->assertSame(1, $wynik['prefiksy']);
+        $this->assertSame('blad', $wynik['status'], $wynik['msg']);
+        $this->assertStringContainsString('zapisano prefiksy=1', $wynik['msg']);
         $this->assertStringContainsString('API błędy=1', $wynik['msg']);
         $this->assertStringContainsString('1.0.0.0/24', $wynik['msg']);
         $this->assertSame(1, $this->db->table('mcs_rpki_prefiksy')->countAllResults());
         $zapisany = $this->db->table('mcs_rpki_prefiksy')->get()->getRowArray();
         $this->assertSame('2.0.0.0/24', $zapisany['prefix'] ?? null);
         $stan = $this->db->table('mcs_rpki_stan')->where('id', 1)->get()->getRowArray();
-        $this->assertSame(0, (int) ($stan['bledy_z_rzedu'] ?? -1));
-        $this->assertSame('czysto', $stan['wynik'] ?? null);
+        $this->assertSame(1, (int) ($stan['bledy_z_rzedu'] ?? 0));
+        $this->assertSame('brak', $stan['wynik'] ?? null);
+        $this->assertNull($stan['ostatnie_ok_at'] ?? null);
+        $this->assertStringNotContainsString('wynik bez zmian', $wynik['msg']);
+        $historia = $this->db->table('mcs_rpki_historia')->get()->getRowArray();
+        $this->assertSame('blad', $historia['status'] ?? null);
+        $this->assertSame(1, (int) ($historia['prefiksy'] ?? 0));
     }
 
     public function testWszystkiePrefiksyTimeoutToBlad(): void
@@ -121,6 +126,92 @@ final class RpkiSerwisTest extends CIUnitTestCase
         $this->assertSame(0, $this->db->table('mcs_rpki_prefiksy')->countAllResults());
         $stan = $this->db->table('mcs_rpki_stan')->where('id', 1)->get()->getRowArray();
         $this->assertSame(1, (int) ($stan['bledy_z_rzedu'] ?? 0));
+    }
+
+    public function testFirstSeenObecnyAlePeersZeroToNieogloszony(): void
+    {
+        // first_seen jest historyczny — przy ris_peers_seeing=0 prefiks jest NIEogłoszony
+        $http = static function (string $url): array {
+            if (str_contains($url, 'rpki-validation')) {
+                return ['ok' => true, 'http_code' => 200, 'body' => json_encode(['data' => [
+                    'status' => 'valid',
+                    'validating_roas' => [['origin' => '198050', 'max_length' => 24]],
+                ]]), 'blad' => ''];
+            }
+
+            return ['ok' => true, 'http_code' => 200, 'body' => json_encode(['data' => [
+                'first_seen' => ['prefix' => '2.0.0.0/24', 'origin' => '198050'],
+                'visibility' => ['v4' => ['ris_peers_seeing' => 0, 'total_ris_peers' => 320]],
+            ]]), 'blad' => ''];
+        };
+
+        $wynik = $this->serwis($http, ['2.0.0.0/24'])->uruchom();
+
+        $this->assertSame('ok', $wynik['status'], $wynik['msg']);
+        $this->assertSame(1, $wynik['problemy']);
+        $zapisany = $this->db->table('mcs_rpki_prefiksy')->get()->getRowArray();
+        $this->assertSame(0, (int) $zapisany['announced']);
+        $this->assertSame(1, (int) $zapisany['problem']);
+        $this->assertStringContainsString('nieogłoszony', (string) $zapisany['problem_opis']);
+        $this->assertSame(1, $this->db->table('mcs_incydenty')->countAllResults());
+    }
+
+    public function testBrakDanychWidocznosciJestBledemNieCzysto(): void
+    {
+        // routing-status bez visibility — błąd API zachowuje poprzedni stan zamiast raportować „czysto”
+        $http = static function (string $url): array {
+            if (str_contains($url, 'rpki-validation')) {
+                return ['ok' => true, 'http_code' => 200, 'body' => json_encode(['data' => [
+                    'status' => 'valid',
+                    'validating_roas' => [['origin' => '198050', 'max_length' => 24]],
+                ]]), 'blad' => ''];
+            }
+
+            return ['ok' => true, 'http_code' => 200, 'body' => json_encode(['data' => [
+                'first_seen' => ['prefix' => '2.0.0.0/24', 'origin' => '198050'],
+            ]]), 'blad' => ''];
+        };
+
+        $wynik = $this->serwis($http, ['2.0.0.0/24'])->uruchom();
+
+        $this->assertSame('blad', $wynik['status'], $wynik['msg']);
+        $this->assertStringContainsString('RIPEstat', $wynik['msg']);
+        $this->assertSame(0, $this->db->table('mcs_rpki_prefiksy')->countAllResults());
+        $this->assertSame(0, $this->db->table('mcs_incydenty')->countAllResults());
+        $stan = $this->db->table('mcs_rpki_stan')->where('id', 1)->get()->getRowArray();
+        $this->assertSame('brak', $stan['wynik'] ?? null);
+        $this->assertSame(1, (int) ($stan['bledy_z_rzedu'] ?? 0));
+    }
+
+    public function testNiskaWidocznoscNieDuplikujeIncydentuPrzyZmianiePeerow(): void
+    {
+        $peers = 100;
+        $total = 324;
+        $http  = static function (string $url) use (&$peers, &$total): array {
+            if (str_contains($url, 'rpki-validation')) {
+                return ['ok' => true, 'http_code' => 200, 'body' => json_encode(['data' => [
+                    'status' => 'valid',
+                    'validating_roas' => [['origin' => '198050', 'max_length' => 24]],
+                ]]), 'blad' => ''];
+            }
+
+            return ['ok' => true, 'http_code' => 200, 'body' => json_encode(['data' => [
+                'visibility' => ['v4' => ['ris_peers_seeing' => $peers, 'total_ris_peers' => $total]],
+            ]]), 'blad' => ''];
+        };
+
+        $this->serwis($http, ['2.0.0.0/24'])->uruchom();
+        $this->teraz += 3600;
+        $peers = 101;
+        $total = 325;
+        $wynik = $this->serwis($http, ['2.0.0.0/24'])->uruchom();
+
+        $this->assertSame('ok', $wynik['status'], $wynik['msg']);
+        $this->assertSame(1, $this->db->table('mcs_incydenty')->countAllResults());
+        $incydent = $this->db->table('mcs_incydenty')->get()->getRowArray();
+        $this->assertSame('rpki|2.0.0.0/24|niska widoczność RIS', $incydent['klucz_dedupu'] ?? null);
+        $prefiks = $this->db->table('mcs_rpki_prefiksy')->get()->getRowArray();
+        $this->assertStringContainsString('101/325', (string) ($prefiks['problem_opis'] ?? ''));
     }
 
     /**

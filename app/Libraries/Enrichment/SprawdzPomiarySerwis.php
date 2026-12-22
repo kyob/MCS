@@ -163,6 +163,17 @@ class SprawdzPomiarySerwis
             ];
         }
 
+        $retencja = $this->odczytRetencji();
+        if ($retencja['dni'] === null) {
+            return [
+                'ok'        => false,
+                'tryb'      => $tryb,
+                'zapisano'  => 0,
+                'pominieto' => 0,
+                'blad'      => $retencja['blad'],
+            ];
+        }
+
         if ($tryb === 'fixture') {
             $tresc = (string) file_get_contents($this->fixturePath);
             $dane  = json_decode($tresc, true);
@@ -177,7 +188,7 @@ class SprawdzPomiarySerwis
             }
             $wynik = $this->importujDane($dane);
             $wynik['tryb'] = $tryb;
-            $this->zastosujRetencje();
+            $this->zastosujRetencje($retencja['dni']);
 
             return $wynik;
         }
@@ -235,7 +246,7 @@ class SprawdzPomiarySerwis
             }
         }
 
-        $this->zastosujRetencje();
+        $this->zastosujRetencje($retencja['dni']);
 
         return [
             'ok'        => true,
@@ -333,9 +344,26 @@ class SprawdzPomiarySerwis
         ];
     }
 
-    private function zastosujRetencje(): void
+    /**
+     * @return array{dni: int|null, blad: string}
+     */
+    private function odczytRetencji(): array
     {
-        $this->model->usunStarszeNiz(OpcjeMcs::int('mcs.sprawdzPomiary.retencjaDni'));
+        $klucz     = 'mcs.sprawdzPomiary.retencjaDni';
+        $walidacja = OpcjeMcs::waliduj($klucz, OpcjeMcs::tekst($klucz));
+        if (! $walidacja['ok']) {
+            $blad = sprintf('Nieprawidłowa opcja %s: %s. Import i retencja wstrzymane.', $klucz, $walidacja['blad']);
+            log_message('error', $blad);
+
+            return ['dni' => null, 'blad' => $blad];
+        }
+
+        return ['dni' => (int) $walidacja['wartosc'], 'blad' => ''];
+    }
+
+    private function zastosujRetencje(int $dni): void
+    {
+        $this->model->usunStarszeNiz($dni);
     }
 
     /**
@@ -469,11 +497,16 @@ class SprawdzPomiarySerwis
             ->select('COUNT(DISTINCT ip) AS c')
             ->get()
             ->getRowArray()['c'] ?? 0;
-        $ok     = (int) $this->bazowyBuilder($filtry)->where('CAST(ok AS INTEGER) = 1')->countAllResults();
-        $slabe  = (int) $this->bazowyBuilder($filtry)->where('CAST(ok AS INTEGER) = 0')->countAllResults();
+        $ok     = (int) $this->bazowyBuilder($filtry)->where('ok IS TRUE')->countAllResults();
+        $slabe  = (int) $this->bazowyBuilder($filtry)->where('ok IS FALSE')->countAllResults();
         $bezPlanu = (int) $this->bazowyBuilder($filtry)->where('ok IS NULL')->countAllResults();
 
-        $wiersze = $this->bazowyBuilder($filtry)->select('down_mbps, up_mbps')->get()->getResultArray();
+        $wiersze = $this->bazowyBuilder($filtry)
+            ->select('down_mbps, up_mbps')
+            ->orderBy('zmierzono_at', 'DESC')
+            ->limit(self::MAX_WIERSZY_OKNA)
+            ->get()
+            ->getResultArray();
         $downs = [];
         $ups   = [];
         foreach ($wiersze as $w) {
@@ -964,7 +997,7 @@ class SprawdzPomiarySerwis
             $b->like('ip', $ip);
         }
         if (! empty($filtry['tylko_slabe'])) {
-            $b->where('CAST(ok AS INTEGER) = 0');
+            $b->where('ok IS FALSE');
         }
         $tzOd  = new \DateTimeZone('Europe/Warsaw');
         $start = (new \DateTimeImmutable('@' . $teraz))->setTimezone($tzOd)
@@ -1117,7 +1150,7 @@ class SprawdzPomiarySerwis
             $b->like($prefiks . 'ip', $ip);
         }
         if (! empty($filtry['tylko_slabe'])) {
-            $b->where('CAST(' . $prefiks . 'ok AS INTEGER) = 0');
+            $b->where($prefiks . 'ok IS FALSE');
         }
     }
 

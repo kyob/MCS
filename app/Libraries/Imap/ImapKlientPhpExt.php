@@ -9,6 +9,10 @@ use RuntimeException;
  */
 final class ImapKlientPhpExt implements ImapKlientInterface
 {
+    /** Limity imap_timeout (sekundy) ustawiane przed imap_open: otwarcie połączenia i odczyt. */
+    public const IMAP_TIMEOUT_OTWARCIE = 15;
+    public const IMAP_TIMEOUT_ODCZYT   = 30;
+
     /** @var resource|\IMAP\Connection|null */
     private $polaczenie = null;
 
@@ -117,6 +121,8 @@ final class ImapKlientPhpExt implements ImapKlientInterface
         };
         $mailbox = sprintf('{%s:%d%s}%s', $u->host, $u->port, $flagi, $u->mailbox);
 
+        $this->ustawLimityCzasu();
+
         $conn = @imap_open($mailbox, $u->user, $u->pass, 0, 1, [
             'DISABLE_AUTHENTICATOR' => 'GSSAPI',
         ]);
@@ -128,6 +134,18 @@ final class ImapKlientPhpExt implements ImapKlientInterface
         $this->polaczenie = $conn;
 
         return $this->polaczenie;
+    }
+
+    /**
+     * Limity imap_timeout przed imap_open (otwarcie 15 s, odczyt 30 s), żeby wiszące
+     * połączenie/odczyt nie blokowały workera FPM ani crona w nieskończoność.
+     * Wydzielone do metody, bo testy weryfikują wywołania przez podmiankę funkcji
+     * imap_timeout w przestrzeni nazw App\Libraries\Imap — także na hoście bez ext-imap.
+     */
+    private function ustawLimityCzasu(): void
+    {
+        imap_timeout(IMAP_OPENTIMEOUT, self::IMAP_TIMEOUT_OTWARCIE);
+        imap_timeout(IMAP_READTIMEOUT, self::IMAP_TIMEOUT_ODCZYT);
     }
 
     private function msgno(int $uid): int

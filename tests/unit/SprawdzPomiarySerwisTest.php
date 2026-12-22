@@ -2,6 +2,7 @@
 
 use App\Libraries\Enrichment\SprawdzPomiarySerwis;
 use App\Models\SprawdzPomiaryModel;
+use CodeIgniter\Events\Events;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 
@@ -257,8 +258,18 @@ final class SprawdzPomiarySerwisTest extends CIUnitTestCase
             $this->wierszDb(4, '203.0.113.13', 9999.0, 999.0, true, gmdate('Y-m-d H:i:s', time() - 40 * 86400) . '+00'),
         ]);
 
-        $serwis = $this->serwisApi(fn (): array => $this->odpowiedz(['ok' => true, 'pomiary' => []]));
-        $kpi    = $serwis->kpi(SprawdzPomiarySerwis::parsujFiltry(['okno' => '30']));
+        $serwis    = $this->serwisApi(fn (): array => $this->odpowiedz(['ok' => true, 'pomiary' => []]));
+        $zapytania = [];
+        $listener  = static function ($q) use (&$zapytania): void {
+            $zapytania[] = $q->getQuery();
+        };
+        Events::on('DBQuery', $listener);
+        try {
+            $kpi = $serwis->kpi(SprawdzPomiarySerwis::parsujFiltry(['okno' => '30']));
+        } finally {
+            Events::removeListener('DBQuery', $listener);
+        }
+        $sql = implode("\n", $zapytania);
 
         $this->assertSame(30, $kpi['okno_dni']);
         $this->assertSame(3, $kpi['liczba_pomiarow']);
@@ -268,6 +279,10 @@ final class SprawdzPomiarySerwisTest extends CIUnitTestCase
         $this->assertSame(1, $kpi['liczba_bez_planu']);
         $this->assertEqualsWithDelta(200.0, (float) $kpi['mediana_down'], 0.001);
         $this->assertEqualsWithDelta(40.0, (float) $kpi['mediana_up'], 0.001);
+        $this->assertStringContainsString('ok IS TRUE', $sql);
+        $this->assertStringContainsString('ok IS FALSE', $sql);
+        $this->assertStringNotContainsString('CAST(ok AS INTEGER)', $sql);
+        $this->assertStringContainsString('LIMIT 20000', $sql);
 
         // mediana parzysta: okno 90 łapie też wiersz sprzed 40 dni → [100,200,300,400,9999] → mediana 300
         $model->upsertWiele([$this->wierszDb(5, '203.0.113.14', 400.0, 80.0, true, gmdate('Y-m-d H:i:s') . '+00')]);
@@ -306,6 +321,9 @@ final class SprawdzPomiarySerwisTest extends CIUnitTestCase
         $slabe = $serwis->lista(SprawdzPomiarySerwis::parsujFiltry(['tylko_slabe' => '1']));
         $this->assertCount(1, $slabe);
         $this->assertSame(2, (int) $slabe[0]['zrodlo_id']);
+        $sql = $this->db->getLastQuery()->getQuery();
+        $this->assertStringContainsString('p.ok IS FALSE', $sql);
+        $this->assertStringNotContainsString('CAST(p.ok AS INTEGER)', $sql);
     }
 
     public function testRetencjaUsuwaStareWiersze(): void
@@ -322,6 +340,56 @@ final class SprawdzPomiarySerwisTest extends CIUnitTestCase
 
         $this->assertSame(1, $model->countAllResults());
         $this->assertSame(2, (int) $model->find(2)['zrodlo_id']);
+    }
+
+    public function testNieprawidlowaRetencjaEnvWstrzymujeSyncBezUsuwaniaDanych(): void
+    {
+        $model = model(SprawdzPomiaryModel::class);
+        $model->upsertWiele([
+            $this->wierszDb(1, '203.0.113.10', 100.0, 20.0, true, gmdate('Y-m-d H:i:s', time() - 400 * 86400) . '+00'),
+            $this->wierszDb(2, '203.0.113.11', 100.0, 20.0, true, gmdate('Y-m-d H:i:s') . '+00'),
+        ]);
+
+        $zapytania = 0;
+        $serwis    = $this->serwisApi(function () use (&$zapytania): array {
+            $zapytania++;
+
+            return $this->odpowiedz(['ok' => true, 'pomiary' => []]);
+        });
+
+        $klucz = 'mcs.sprawdzPomiary.retencjaDni';
+        $kopia = [
+            'env'    => $_ENV[$klucz] ?? null,
+            'server' => $_SERVER[$klucz] ?? null,
+            'getenv' => getenv($klucz),
+        ];
+
+        try {
+            foreach (['', 'abc', '-1', '0', '29', '3651'] as $wartosc) {
+                $_ENV[$klucz]    = $wartosc;
+                $_SERVER[$klucz] = $wartosc;
+                putenv($klucz . '=' . $wartosc);
+
+                $wynik = $serwis->sync();
+                $this->assertFalse($wynik['ok'], $wartosc);
+                $this->assertSame(0, $wynik['zapisano'], $wartosc);
+                $this->assertStringContainsString($klucz, $wynik['blad'], $wartosc);
+                $this->assertSame(2, $model->countAllResults(), $wartosc);
+            }
+            $this->assertSame(0, $zapytania);
+        } finally {
+            if ($kopia['env'] === null) {
+                unset($_ENV[$klucz]);
+            } else {
+                $_ENV[$klucz] = $kopia['env'];
+            }
+            if ($kopia['server'] === null) {
+                unset($_SERVER[$klucz]);
+            } else {
+                $_SERVER[$klucz] = $kopia['server'];
+            }
+            putenv($kopia['getenv'] === false ? $klucz : $klucz . '=' . $kopia['getenv']);
+        }
     }
 
     public function testOpisPolaczeniaNieZawieraTokenu(): void

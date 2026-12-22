@@ -38,7 +38,7 @@ class Parser
         }
 
         $separator = $this->wykryjSeparator($naglowek);
-        $naglowki  = str_getcsv($naglowek, $separator);
+        $naglowki  = str_getcsv($naglowek, $separator, '"', '\\');
         if ($naglowki === [null] || $naglowki === []) {
             return [];
         }
@@ -50,7 +50,7 @@ class Parser
             if (trim($linia) === '') {
                 continue;
             }
-            $pola = str_getcsv($linia, $separator);
+            $pola = str_getcsv($linia, $separator, '"', '\\');
             $raw  = [];
             foreach ($naglowki as $i => $nazwa) {
                 $raw[$nazwa] = isset($pola[$i]) ? trim((string) $pola[$i]) : '';
