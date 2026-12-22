@@ -148,7 +148,7 @@ final class Serwis
                             'ostatnie_at' => $teraz,
                         ]],
                         '(device_id, cve)',
-                        ['external_ip = EXCLUDED.external_ip', 'model = EXCLUDED.model', 'firmware = EXCLUDED.firmware', 'kev = EXCLUDED.kev', 'epss_score = EXCLUDED.epss_score', 'aktywne = EXCLUDED.aktywne', 'ostatnie_at = EXCLUDED.ostatnie_at'],
+                        ['external_ip = EXCLUDED.external_ip', 'model = EXCLUDED.model', 'firmware = EXCLUDED.firmware', 'kev = EXCLUDED.kev', 'epss_score = EXCLUDED.epss_score', 'aktywne = EXCLUDED.aktywne', 'ostatnie_at = EXCLUDED.ostatnie_at', 'zdjete_at = NULL'],
                     );
                 }
 
@@ -182,6 +182,17 @@ final class Serwis
                 $this->zapis->zapiszWiele($incydenty);
             }
 
+            // Dezaktywacja trafień, które nie wróciły w tym przebiegu (CPE naprawione/wymienione).
+            // Pusta odpowiedź GenieACS (0 urządzeń) to nie dowód naprawy — wtedy nic nie zdejmujemy.
+            $zdjete = 0;
+            if ($liczbaUrzadzen > 0) {
+                $this->db->table('mcs_genieacs_cve_trafienia')
+                    ->where('aktywne', true)
+                    ->where('ostatnie_at <', $teraz)
+                    ->update(['aktywne' => false, 'zdjete_at' => $teraz]);
+                $zdjete = $this->db->affectedRows();
+            }
+
             $this->db->table('mcs_genieacs_cve_stan')->where('id', 1)->update([
                 'wynik'           => 'ok',
                 'wynik_at'        => $teraz,
@@ -189,12 +200,12 @@ final class Serwis
                 'trafienia'       => $liczbaTrafien,
                 'ostatnie_ok_at'  => $teraz,
             ]);
-            $this->log('pobrano', "urządzeń: {$liczbaUrzadzen}, trafień CVE: {$liczbaTrafien}, incydentów: " . count($incydenty));
+            $this->log('pobrano', "urządzeń: {$liczbaUrzadzen}, trafień CVE: {$liczbaTrafien}, incydentów: " . count($incydenty) . ", zdjęte: {$zdjete}");
             $this->stan->zapisz(self::ZRODLO, $this->teraz, $this->teraz + self::MIN_ODSTEP_S, 0);
 
             return [
                 'status'     => 'ok',
-                'msg'        => "urzadzenia={$liczbaUrzadzen}, trafienia={$liczbaTrafien}, incydenty=" . count($incydenty),
+                'msg'        => "urzadzenia={$liczbaUrzadzen}, trafienia={$liczbaTrafien}, incydenty=" . count($incydenty) . ", zdjęte={$zdjete}",
                 'urzadzenia' => $liczbaUrzadzen,
                 'trafienia'  => $liczbaTrafien,
             ];

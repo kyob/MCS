@@ -5,10 +5,12 @@ use App\Libraries\PobierzSerwis;
 use App\Models\PluginModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * @internal
  */
+#[RunTestsInSeparateProcesses]
 final class PobierzSerwisTest extends CIUnitTestCase
 {
     use DatabaseTestTrait;
@@ -123,10 +125,55 @@ final class PobierzSerwisTest extends CIUnitTestCase
             $this->assertCount(1, $wyniki);
             $this->assertSame('zajety', $wyniki[0]['status']);
             $this->assertStringContainsString('już trwa', $wyniki[0]['msg']);
+            $this->assertSame(EXIT_SUCCESS, PobierzSerwis::kodWyjscia($wyniki));
         } finally {
             flock($fh, LOCK_UN);
             fclose($fh);
         }
+    }
+
+    public function testBrakKataloguBlokadNieUruchamiaPluginu(): void
+    {
+        // Wymuszamy błąd mkdir bez zależności od uprawnień roota: w ścieżce katalogu
+        // blokad leży zwykły plik (kolizja plik/katalog), więc mkdir się nie uda.
+        $kolizja = $this->katalogBlokad . '-kolizja-plik';
+        file_put_contents($kolizja, 'to nie jest katalog');
+        $zrodlo = 'markmkdir_' . uniqid();
+        $marker = $this->katalogPluginow . '/' . $zrodlo . '.marker';
+        $this->zapiszPluginZMarkerem($zrodlo, $marker);
+
+        try {
+            $serwis = new PobierzSerwis(
+                new PluginRegistry($this->katalogPluginow),
+                model(PluginModel::class),
+                $kolizja,
+            );
+            $wyniki = $serwis->uruchom($zrodlo);
+
+            $this->assertSame('blad', $wyniki[0]['status'], 'fail-closed: błąd blokady nie może przepuścić importu');
+            $this->assertStringContainsString('Błąd blokady', $wyniki[0]['msg']);
+            $this->assertSame(EXIT_ERROR, PobierzSerwis::kodWyjscia($wyniki));
+            $this->assertFileDoesNotExist($marker, 'plugin nie może zostać wywołany bez blokady');
+        } finally {
+            unlink($kolizja);
+        }
+    }
+
+    public function testBladOtworczaPlikuBlokadyNieUruchamiaPluginu(): void
+    {
+        // Katalog w miejscu pliku .lock → fopen('c+e') zwróci false (kolizja plik/katalog,
+        // bez zależności od uprawnień roota).
+        $zrodlo = 'markfopen_' . uniqid();
+        $marker = $this->katalogPluginow . '/' . $zrodlo . '.marker';
+        $this->zapiszPluginZMarkerem($zrodlo, $marker);
+        mkdir($this->katalogBlokad . '/mcs-pobierz-' . $zrodlo . '.lock');
+
+        $wyniki = $this->serwis()->uruchom($zrodlo);
+
+        $this->assertSame('blad', $wyniki[0]['status'], 'fail-closed: błąd blokady nie może przepuścić importu');
+        $this->assertStringContainsString('Błąd blokady', $wyniki[0]['msg']);
+        $this->assertSame(EXIT_ERROR, PobierzSerwis::kodWyjscia($wyniki));
+        $this->assertFileDoesNotExist($marker, 'plugin nie może zostać wywołany bez blokady');
     }
 
     public function testAllUruchamiaTylkoAktywne(): void
@@ -226,9 +273,26 @@ final class PobierzSerwisTest extends CIUnitTestCase
         $this->assertSame([], $s->polecenia);
     }
 
-    private function serwisTlo(): PobierzSerwis
+    public function testZlecWTlePrzyBledzieBlokadyZwracaBlad(): void
     {
-        return new class (new PluginRegistry($this->katalogPluginow), model(PluginModel::class), $this->katalogBlokad) extends PobierzSerwis {
+        $kolizja = $this->katalogBlokad . '-kolizja-tlo';
+        file_put_contents($kolizja, 'to nie jest katalog');
+
+        try {
+            $s = $this->serwisTlo($kolizja);
+            $w = $s->zlecWTle('demo');
+
+            $this->assertSame('blad', $w['status']);
+            $this->assertStringContainsString('Błąd blokady', $w['msg']);
+            $this->assertSame([], $s->polecenia);
+        } finally {
+            unlink($kolizja);
+        }
+    }
+
+    private function serwisTlo(?string $katalogBlokad = null): PobierzSerwis
+    {
+        return new class (new PluginRegistry($this->katalogPluginow), model(PluginModel::class), $katalogBlokad ?? $this->katalogBlokad) extends PobierzSerwis {
             /** @var list<string> */
             public array $polecenia = [];
 
@@ -284,6 +348,53 @@ class Plugin implements SourcePluginInterface
     }
 
 {$dodatek}
+    public function opisPolaczenia(): array
+    {
+        return [
+            'skrot'         => 'brak konfiguracji',
+            'tryb_aktywny'  => 'brak',
+            'tryb_etykieta' => 'brak konfiguracji',
+            'pozycje'       => [],
+        ];
+    }
+}
+PHP);
+    }
+
+    /**
+     * Plugin, którego pobierz() zapisuje plik-marker — test poznaje po nim,
+     * czy import w ogóle wystartował (asercja „plugin nie zostaje wywołany”).
+     */
+    private function zapiszPluginZMarkerem(string $zrodlo, string $markerPlik): void
+    {
+        $dir    = $this->katalogPluginow . '/' . $zrodlo;
+        $marker = var_export($markerPlik, true);
+        mkdir($dir, 0777, true);
+
+        file_put_contents($dir . '/Plugin.php', <<<PHP
+<?php
+
+namespace McsPluginy\\{$zrodlo};
+
+use App\\Libraries\\SourcePluginInterface;
+
+class Plugin implements SourcePluginInterface
+{
+    public function zrodlo(): string
+    {
+        return '{$zrodlo}';
+    }
+
+    public function pobierz(): void
+    {
+        file_put_contents({$marker}, 'wywolany');
+    }
+
+    public function health(): array
+    {
+        return ['ok' => true, 'msg' => 'marker-ok'];
+    }
+
     public function opisPolaczenia(): array
     {
         return [

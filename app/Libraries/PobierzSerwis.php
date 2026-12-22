@@ -14,6 +14,7 @@ class PobierzSerwis
     private PluginRegistry $rejestr;
     private PluginModel $pluginy;
     private string $katalogBlokad;
+    private bool $bladBlokady = false;
 
     public function __construct(
         ?PluginRegistry $rejestr = null,
@@ -103,6 +104,10 @@ class PobierzSerwis
 
         $uchwyt = null;
         if (! $this->zajmijBlokade($zrodlo, $uchwyt)) {
+            if ($this->bladBlokady) {
+                return $this->wynikBleduBlokady($zrodlo);
+            }
+
             return [
                 'zrodlo' => $zrodlo,
                 'status' => 'zajety',
@@ -174,6 +179,10 @@ class PobierzSerwis
         }
 
         if ($this->czyZajete($zrodlo)) {
+            if ($this->bladBlokady) {
+                return $this->wynikBleduBlokady($zrodlo);
+            }
+
             return ['zrodlo' => $zrodlo, 'status' => 'zajety', 'msg' => 'Pobieranie już trwa.'];
         }
 
@@ -233,24 +242,49 @@ class PobierzSerwis
     }
 
     /**
+     * @return array{zrodlo: string, status: string, msg: string}
+     */
+    private function wynikBleduBlokady(string $zrodlo): array
+    {
+        return [
+            'zrodlo' => $zrodlo,
+            'status' => 'blad',
+            'msg'    => 'Błąd blokady importu. Sprawdź writable/cache i logi.',
+        ];
+    }
+
+    /**
      * @param resource|null $uchwyt
      */
     private function zajmijBlokade(string $zrodlo, &$uchwyt): bool
     {
-        if (! is_dir($this->katalogBlokad) && ! mkdir($this->katalogBlokad, 0775, true) && ! is_dir($this->katalogBlokad)) {
-            // Bez katalogu blokad — lepiej nie blokować całego importu.
+        $this->bladBlokady = false;
+
+        if (! is_dir($this->katalogBlokad) && ! @mkdir($this->katalogBlokad, 0775, true) && ! is_dir($this->katalogBlokad)) {
+            // Fail-closed: bez katalogu blokad import NIE ruszy (inaczej cron i UI pobiorą równolegle).
+            $this->bladBlokady = true;
+            log_message('error', 'MCS pobierz: nie można utworzyć katalogu blokad „{kat}” — import źródła „{zrodlo}” zablokowany.', [
+                'kat'    => $this->katalogBlokad,
+                'zrodlo' => $zrodlo,
+            ]);
             $uchwyt = null;
 
-            return true;
+            return false;
         }
 
         $bezpieczne = preg_replace('/[^a-zA-Z0-9._-]/', '_', $zrodlo) ?: 'zrodlo';
         $plik       = rtrim($this->katalogBlokad, '/\\') . '/mcs-pobierz-' . $bezpieczne . '.lock';
         $fh         = @fopen($plik, 'c+e'); // e = O_CLOEXEC: skan w tle (setsid) nie dziedziczy blokady
         if ($fh === false) {
+            // Fail-closed: bez pliku blokady import NIE ruszy.
+            $this->bladBlokady = true;
+            log_message('error', 'MCS pobierz: nie można otworzyć pliku blokady „{plik}” — import źródła „{zrodlo}” zablokowany.', [
+                'plik'   => $plik,
+                'zrodlo' => $zrodlo,
+            ]);
             $uchwyt = null;
 
-            return true;
+            return false;
         }
 
         if (! flock($fh, LOCK_EX | LOCK_NB)) {

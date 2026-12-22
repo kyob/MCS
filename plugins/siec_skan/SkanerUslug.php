@@ -76,11 +76,11 @@ final class SkanerUslug
             case 'ntp_monlist':
                 $resp = ($this->transport)($proto, $ip, $port, self::pakietMonlist(), $this->timeout);
 
-                return is_string($resp) && strlen($resp) >= 48 && (ord($resp[0]) & 0x07) === 7 ? 'odpowiedź monlist (mode 7)' : null;
+                return self::czyMonlist($resp) ? 'odpowiedź monlist (mode 7)' : null;
             case 'snmp_public':
                 $resp = ($this->transport)($proto, $ip, $port, self::pakietSnmpPublic(), $this->timeout);
 
-                return is_string($resp) && str_contains($resp, "\x02\x01\x00") && strlen($resp) > 20 ? 'SNMP community „public” odpowiada' : null;
+                return self::czySnmpPublic($resp) ? 'SNMP community „public” odpowiada' : null;
             case 'redis_noauth':
                 $resp = ($this->transport)($proto, $ip, $port, "PING\r\n", $this->timeout);
 
@@ -160,6 +160,48 @@ final class SkanerUslug
         return $ra && $an > 0;
     }
 
+    /**
+     * Odpowiedź SNMPv2c z community „public”: pakiet zaczyna się od 0x30, zawiera
+     * community „public”, a zaraz po nim tag GetResponse 0xA2. Echo żądania
+     * (GetRequest 0xA0) ani losowy bajt 0x00 w treści nie dają trafienia.
+     */
+    public static function czySnmpPublic(?string $resp): bool
+    {
+        if (! is_string($resp) || $resp === '' || $resp[0] !== "\x30") {
+            return false;
+        }
+        $pos = strpos($resp, "\x04\x06public");
+        if ($pos === false) {
+            return false;
+        }
+
+        return substr($resp, $pos + 8, 1) === "\xa2";
+    }
+
+    /**
+     * Odpowiedź NTP mode 7 na monlist: bit odpowiedzi 0x80 i tryb 7 w bajcie 0,
+     * kod żądania 0x2a w bajcie 3, długość >= 8, kod błędu (górne 4 bity bajtu 4)
+     * równy 0 i liczba elementów (dolne 12 bitów bajtów 4-5) > 0.
+     * Echo żądania (bajt 0 bez bitu 0x80) nie daje trafienia.
+     */
+    public static function czyMonlist(?string $resp): bool
+    {
+        if (! is_string($resp) || strlen($resp) < 8) {
+            return false;
+        }
+        $b0 = ord($resp[0]);
+        if (($b0 & 0x07) !== 7 || ($b0 & 0x80) === 0) {
+            return false;
+        }
+        if (ord($resp[3]) !== 0x2a) {
+            return false;
+        }
+        $blad = ord($resp[4]) >> 4;
+        $ile  = ((ord($resp[4]) & 0x0f) << 8) | ord($resp[5]);
+
+        return $blad === 0 && $ile > 0;
+    }
+
     private static function pakietDnsRekurencyjny(string $domena): string
     {
         $id = random_bytes(2);
@@ -176,9 +218,9 @@ final class SkanerUslug
 
     private static function pakietMonlist(): string
     {
-        // NTP mode 7 (private), command monlist — 48 bajtów
-        $p = chr(0x17); // LI=0, VN=3, Mode=7
-        $p .= str_repeat("\x00", 47);
+        // NTP mode 7 (private), VN=2, implementacja XNTPD=3, żądanie MON_GETLIST_1 (42) — 48 bajtów
+        $p = "\x17\x00\x03\x2a";
+        $p .= str_repeat("\x00", 44);
 
         return $p;
     }
@@ -186,12 +228,13 @@ final class SkanerUslug
     private static function pakietSnmpPublic(): string
     {
         // SNMPv2c GET sysDescr.0 (1.3.6.1.2.1.1.1.0), community "public"
-        $oid = "\x06\x08\x2b\x06\x01\x02\x01\x01\x01\x00";
-        $pdu = "\x30" . self::berLen(
-            "\x02\x01\x00" // request-id 0
+        $oid     = "\x06\x08\x2b\x06\x01\x02\x01\x01\x01\x00";
+        $varbind = "\x30" . self::berLen($oid . "\x05\x00"); // varbind: OID + null
+        $pdu     = "\xa0" . self::berLen( // GetRequest
+            "\x02\x01\x01" // request-id 1
             . "\x02\x01\x00" // error-status
             . "\x02\x01\x00" // error-index
-            . "\x30" . self::berLen($oid . "\x05\x00") // varbind: OID + null
+            . "\x30" . self::berLen($varbind) // lista varbindów
         );
         $msg = "\x30" . self::berLen(
             "\x02\x01\x01" // version v2c
@@ -202,15 +245,16 @@ final class SkanerUslug
         return $msg;
     }
 
+    /** Kodowanie BER długości: bajt(y) długości + treść. */
     private static function berLen(string $zawartosc): string
     {
         $len = strlen($zawartosc);
         if ($len < 128) {
-            return chr($len);
+            return chr($len) . $zawartosc;
         }
         $b = ltrim(pack('N', $len), "\x00");
 
-        return chr(0x80 | strlen($b)) . $b;
+        return chr(0x80 | strlen($b)) . $b . $zawartosc;
     }
 
     /**

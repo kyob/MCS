@@ -47,7 +47,7 @@ class Serwis
 
     /**
      * @param (callable(): list<string>)|null   $zbierzIp
-     * @param (callable(string): string)|null   $ptrLookup     zwraca PTR albo '' gdy brak
+     * @param (callable(string): string)|null   $ptrLookup     zwraca PTR albo '' gdy brak; może rzucić BladDns (resolver nie odpowiedział)
      * @param (callable(string): string)|null   $forwardLookup zwraca IP albo '' gdy brak
      */
     public function __construct(
@@ -67,7 +67,14 @@ class Serwis
         $this->ptrResolver  = $ptrResolver ?? new PtrResolver();
         $this->zegar        = $zegar ?? static fn (): int => time();
         $this->zbierzIp     = $zbierzIp ?? fn (): array => $this->ipZKlientow();
-        $this->ptrLookup    = $ptrLookup ?? fn (string $ip): string => (string) ($this->ptrResolver->lookup($ip) ?? '');
+        $this->ptrLookup    = $ptrLookup ?? function (string $ip): string {
+            $wynik = $this->ptrResolver->zapytaj($ip);
+            if ($wynik['stan'] === 'blad') {
+                throw new BladDns('ptr_check: resolver DNS nie odpowiedział dla ' . $ip);
+            }
+
+            return $wynik['stan'] === 'ok' ? (string) $wynik['nazwa'] : '';
+        };
         $this->forwardLookup = $forwardLookup ?? static fn (string $ptr): string => self::dnsForward($ptr);
     }
 
@@ -90,6 +97,7 @@ class Serwis
 
         $this->zapiszStan(['ostatnia_proba_at' => self::fmt($teraz)]);
 
+        $zapisanoWyniki = false;
         try {
             $ips = array_values(array_filter(array_map('trim', ($this->zbierzIp)())));
             if ($ips === []) {
@@ -99,6 +107,8 @@ class Serwis
             $problemy   = 0;
             $wiersze    = [];
             $brzegowe   = [];
+            $odpytane   = 0;
+            $bledyDns   = 0;
             foreach ($ips as $ip) {
                 if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
                     continue;
@@ -108,7 +118,14 @@ class Serwis
                     $brzegowe[] = $ip;
                     continue;
                 }
-                $wiersze[] = $this->sprawdzIp($ip, $teraz);
+                $odpytane++;
+                try {
+                    $wiersze[] = $this->sprawdzIp($ip, $teraz);
+                } catch (BladDns) {
+                    // Resolver nie odpowiedział dla tego IP — pomijamy je: bez wiersza,
+                    // bez incydentu, poprzedni stan w mcs_ptr_ip zostaje nietknięty.
+                    $bledyDns++;
+                }
             }
             $wyczyszczono = $this->wyczyscBrzegowe($brzegowe);
             foreach ($wiersze as $w) {
@@ -119,15 +136,23 @@ class Serwis
             // bez_forward (PTR bez A) liczy się tylko w statystyce, bez incydentu.
 
             $incydenty = $this->zapiszIp($teraz, $wiersze);
+            $zapisanoWyniki = $wiersze !== [] || $brzegowe !== [];
+
+            if ($odpytane > 0 && $bledyDns * 2 > $odpytane) {
+                // Większość zapytań DNS się nie udała — wynik byłby niemiarodajny.
+                // Poprawne wyniki są już zapisane; wyjątek uruchamia ścieżkę błędu (status blad, backoff).
+                throw new \RuntimeException(sprintf('ptr_check: resolver DNS nie odpowiada (błędy %d z %d)', $bledyDns, $odpytane));
+            }
 
             $msg = sprintf(
-                'PTR %s: sprawdzone=%d, problemy=%d (brak PTR / mismatch), incydenty=%d, pominiete_brzegowe=%d (wyczyszczone=%d)',
+                'PTR %s: sprawdzone=%d, problemy=%d (brak PTR / mismatch), incydenty=%d, pominiete_brzegowe=%d (wyczyszczone=%d), błędy DNS=%d',
                 $problemy > 0 ? 'PROBLEM' : 'OK',
                 count($wiersze),
                 $problemy,
                 $incydenty,
                 count($brzegowe),
                 $wyczyszczono,
+                $bledyDns,
             );
 
             $this->zapiszStan([
@@ -154,7 +179,10 @@ class Serwis
             ]);
             $this->historia($teraz, 'blad', null, null, $bladUi);
 
-            return ['status' => 'blad', 'msg' => $bladUi . ' — wynik bez zmian, ponowna próba po ' . gmdate('Y-m-d H:i', $po) . ' UTC'];
+            // Dopisek „wynik bez zmian” tylko gdy nic nie zapisano (przy częściowym zapisie przed błędem — nie).
+            $dopisek = $zapisanoWyniki ? '' : ' — wynik bez zmian';
+
+            return ['status' => 'blad', 'msg' => $bladUi . $dopisek . ', ponowna próba po ' . gmdate('Y-m-d H:i', $po) . ' UTC'];
         }
     }
 
@@ -312,6 +340,7 @@ class Serwis
     {
         $daneIncydenty = [];
         $doUkrycia = [];
+        $doOdkrycia = []; // indeksy w $daneIncydenty: nawrót problemu po naprawie — incydent ma wrócić do UI
         foreach ($wiersze as $w) {
             $istnieje = $this->db->table('mcs_ptr_ip')->where('ip', $w['ip'])->get()->getRowArray();
             $dane = [
@@ -327,6 +356,13 @@ class Serwis
                 $this->db->table('mcs_ptr_ip')->where('id', (int) $istnieje['id'])->update($dane);
             }
             if ($w['status'] === 'brak_ptr' || $w['status'] === 'mismatch') {
+                // Problem nowy względem poprzedniego sprawdzenia (nawrót po naprawie albo zmiana
+                // brak_ptr <-> mismatch): incydent z tym samym kluczem dedup mógł zostać ukryty
+                // przy naprawie, więc trzeba go odkryć. Ten sam status = problem trwa,
+                // wtedy zostawiamy ukrycie (ręczne „Ukryj”).
+                if ($istnieje !== null && $istnieje['status'] !== $w['status']) {
+                    $doOdkrycia[] = count($daneIncydenty);
+                }
                 $daneIncydenty[] = [
                     'zrodlo'           => self::ZRODLO,
                     'klucz_dedupu'     => self::ZRODLO . '|' . $w['ip'] . '|' . $w['status'],
@@ -352,6 +388,16 @@ class Serwis
         }
 
         $wyniki = $this->zapis->zapiszWiele($daneIncydenty);
+
+        if ($doOdkrycia !== []) {
+            $ids = [];
+            foreach ($doOdkrycia as $i) {
+                $ids[] = (int) $wyniki[$i]['incydent_id'];
+            }
+            foreach (array_chunk($ids, 500) as $paczka) {
+                $this->db->table('mcs_incydenty')->whereIn('id', $paczka)->update(['ukryty_w_ui' => false]);
+            }
+        }
 
         $mapa = [];
         $i    = 0;

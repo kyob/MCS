@@ -55,11 +55,95 @@ final class SiecSkanTest extends CIUnitTestCase
 
     public function testMonlistWymagaMode7(): void
     {
-        $transport = static fn (string $proto, string $ip, int $port, string $payload, float $t): ?string => str_repeat("\x17", 48);
+        // realna odpowiedź monlist: R=1, VN=2, mode 7; impl. XNTPD=3; kod 0x2a; 2 elementy
+        $odpowiedz = "\x97\x00\x03\x2a" . pack('n', 2) . "\x00\x00" . str_repeat("\x00", 40);
+        $transport = static fn (string $proto, string $ip, int $port, string $payload, float $t): ?string => $port === 123 ? $odpowiedz : null;
         $s = new SkanerUslug($transport, static fn (): ?string => null, 0.5);
         $wynik = $s->skanujIp('91.231.70.10');
 
         $this->assertArrayHasKey('ntp_monlist', $wynik);
+    }
+
+    /**
+     * Przechwytuje payloady wysłane przez skaner (transport zwraca null).
+     *
+     * @return array<int, string> payload wg portu
+     */
+    private function przechwycPayloady(): array
+    {
+        $payloady  = [];
+        $transport = static function (string $proto, string $ip, int $port, string $payload, float $t) use (&$payloady): ?string {
+            $payloady[$port] = $payload;
+
+            return null;
+        };
+        $s = new SkanerUslug($transport, static fn (): ?string => null, 0.5);
+        $s->skanujIp('192.0.2.1');
+
+        return $payloady;
+    }
+
+    public function testPakietSnmpPublicDokladneBajty(): void
+    {
+        $payloady = $this->przechwycPayloady();
+        // SNMPv2c GET sysDescr.0, community "public", request-id 1
+        $oczekiwany = hex2bin(
+            '3026' . '020101' . '0406' . '7075626c6963' . 'a019'
+            . '020101' . '020100' . '020100' . '300e' . '300c'
+            . '06082b06010201010100' . '0500'
+        );
+
+        $this->assertSame($oczekiwany, $payloady[161]);
+    }
+
+    public function testPakietMonlistNaglowekIDlugosc(): void
+    {
+        $payloady = $this->przechwycPayloady();
+        $p        = $payloady[123];
+
+        $this->assertSame(48, strlen($p));
+        $this->assertSame("\x17\x00\x03\x2a", substr($p, 0, 4));
+    }
+
+    public function testWykrywaPoprawnaOdpowiedzSnmp(): void
+    {
+        // GetResponse (0xA2) z community "public" i wartością sysDescr („OK”)
+        $odpowiedz = hex2bin(
+            '3028' . '020101' . '0406' . '7075626c6963' . 'a21b'
+            . '020101' . '020100' . '020100' . '3010' . '300e'
+            . '06082b06010201010100' . '04024f4b'
+        );
+        $transport = static fn (string $proto, string $ip, int $port, string $payload, float $t): ?string => $port === 161 ? $odpowiedz : null;
+        $s = new SkanerUslug($transport, static fn (): ?string => null, 0.5);
+        $wynik = $s->skanujIp('192.0.2.1');
+
+        $this->assertArrayHasKey('snmp_public', $wynik);
+    }
+
+    public function testEchoZadaniaNieDajeTrafienia(): void
+    {
+        // transport odsyła żądanie echem — ani SNMP, ani monlist nie mogą trafić
+        $transport = static fn (string $proto, string $ip, int $port, string $payload, float $t): ?string => $payload;
+        $s = new SkanerUslug($transport, static fn (): ?string => null, 0.5);
+        $wynik = $s->skanujIp('192.0.2.1');
+
+        $this->assertArrayNotHasKey('snmp_public', $wynik);
+        $this->assertArrayNotHasKey('ntp_monlist', $wynik);
+    }
+
+    public function testMonlistZBledemLubBezElementowNieDajeTrafienia(): void
+    {
+        // kod błędu 1 (górne 4 bity bajtu 4)
+        $zBledem = "\x97\x00\x03\x2a" . pack('n', 0x1000) . "\x00\x00" . str_repeat("\x00", 40);
+        // brak błędu, ale liczba elementów = 0
+        $bezElementow = "\x97\x00\x03\x2a" . pack('n', 0) . "\x00\x00" . str_repeat("\x00", 40);
+        foreach ([$zBledem, $bezElementow] as $odpowiedz) {
+            $transport = static fn (string $proto, string $ip, int $port, string $payload, float $t): ?string => $port === 123 ? $odpowiedz : null;
+            $s = new SkanerUslug($transport, static fn (): ?string => null, 0.5);
+            $wynik = $s->skanujIp('192.0.2.1');
+
+            $this->assertArrayNotHasKey('ntp_monlist', $wynik);
+        }
     }
 
     public function testZakresyDoSkanuAsRozwijaPrefixyWlasnegoAsBezIpv6(): void

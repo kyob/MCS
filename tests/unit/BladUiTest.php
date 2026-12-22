@@ -35,7 +35,10 @@ final class BladUiTest extends CIUnitTestCase
         $pliki = glob(WRITEPATH . 'logs/log-*.log') ?: glob(WRITEPATH . 'logs/log-*.php') ?: [];
         $this->assertNotEmpty($pliki, 'brak pliku logu — log_message nie zapisał błędu');
         sort($pliki);
-        $log = (string) file_get_contents((string) end($pliki));
+        $plik   = (string) end($pliki);
+        $offset = max(0, (int) filesize($plik) - 1048576);
+        // Czytaj tylko końcówkę. Pełny log z testów może mieć setki MB.
+        $log = (string) file_get_contents($plik, false, null, $offset);
 
         $this->assertStringContainsString('zdarzenie ' . $id, $log);
         $this->assertStringContainsString('tajny-SQLSTATE-12345 db.internal', $log);
