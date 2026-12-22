@@ -15,6 +15,9 @@ namespace McsPluginy\siec_skan;
  */
 final class SkanerUslug
 {
+    /** Liczba IP skanowanych równolegle w jednej grupie (× 6 usług = do 192 gniazd). */
+    public const ROWNOLEGLE_IP = 32;
+
     /** @var array<string, array{proto: string, port: int}> */
     public const USLUGI = [
         'open_resolver' => ['proto' => 'udp', 'port' => 53],
@@ -32,12 +35,16 @@ final class SkanerUslug
     private $relayProbe;
     private float $timeout;
 
+    /** true, gdy transport wstrzyknięto w konstruktorze (testy) — skanujWiele idzie wtedy po kolei */
+    private bool $wlasnyTransport;
+
     /**
      * @param null|callable(string, string, int, string, float): ?string $transport
      * @param null|callable(string, int, float): ?string                $relayProbe sesja SMTP na jednym gnieździe
      */
     public function __construct(?callable $transport = null, ?callable $relayProbe = null, float $timeout = 1.0)
     {
+        $this->wlasnyTransport = $transport !== null;
         $this->transport  = $transport ?? [self::class, 'transportDomyslny'];
         $this->relayProbe = $relayProbe ?? [self::class, 'relayDomyslny'];
         $this->timeout    = max(0.2, $timeout);
@@ -62,32 +69,240 @@ final class SkanerUslug
     }
 
     /**
+     * Skan wielu IP. Domyślnie równolegle (grupy po ROWNOLEGLE_IP, nieblokujące gniazda
+     * i stream_select); przy wstrzykniętym transporcie (testy) po kolei przez skanujIp.
+     *
+     * @param list<string> $ips
+     *
+     * @return array<string, array<string, array{otwarta: bool, szczegoly: string}>> ip => wynik jak ze skanujIp, tylko IP z wykryciem
+     */
+    public function skanujWiele(array $ips): array
+    {
+        $out = [];
+        if ($this->wlasnyTransport) {
+            foreach ($ips as $ip) {
+                $w = $this->skanujIp($ip);
+                if ($w !== []) {
+                    $out[$ip] = $w;
+                }
+            }
+
+            return $out;
+        }
+        foreach (array_chunk(array_values($ips), self::ROWNOLEGLE_IP) as $grupa) {
+            foreach ($this->skanujGrupe($grupa) as $ip => $w) {
+                $out[$ip] = $w;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Jedna grupa IP na nieblokujących gniazdach. Twardy limit czasu grupy:
+     * $this->timeout na połączenie (faza 1) i $this->timeout na odpowiedź (faza 2).
+     * open_relay: równolegle tylko connect na tcp/25; sesja SMTP (relayProbe) po kolei
+     * dla IP z otwartym portem. Odmowa połączenia lub ICMP = brak wykrycia, nie wyjątek.
+     *
+     * @param list<string> $ips
+     *
+     * @return array<string, array<string, array{otwarta: bool, szczegoly: string}>>
+     */
+    private function skanujGrupe(array $ips): array
+    {
+        /** @var list<array{ip: string, usluga: string, sock: resource, stan: string}> */
+        $gniazdka = [];
+        /** @var array<int, int> (int) gniazda => indeks w $gniazdka (stream_select nie gwarantuje kluczy) */
+        $idGniazda = [];
+        $relay25   = []; // ip => true dla otwartego tcp/25
+        $wyniki    = []; // ip => [usluga => szczegoly]
+
+        $dodaj = static function (string $ip, string $usluga, $sock, string $stan) use (&$gniazdka, &$idGniazda): void {
+            $gniazdka[]             = ['ip' => $ip, 'usluga' => $usluga, 'sock' => $sock, 'stan' => $stan];
+            $idGniazda[(int) $sock] = array_key_last($gniazdka);
+        };
+        $usun = static function (int $i) use (&$gniazdka, &$idGniazda): void {
+            unset($idGniazda[(int) $gniazdka[$i]['sock']], $gniazdka[$i]);
+        };
+
+        try {
+            foreach ($ips as $ip) {
+                foreach (self::USLUGI as $usluga => $cfg) {
+                    $proto = $cfg['proto'];
+                    $port  = (int) $cfg['port'];
+                    if ($proto === 'udp') {
+                        // UDP „connect” nie robi I/O — payload od razu, potem czekamy na odpowiedź
+                        $sock = @stream_socket_client("udp://{$ip}:{$port}", $errno, $errstr, $this->timeout);
+                        if ($sock === false) {
+                            continue;
+                        }
+                        stream_set_blocking($sock, false);
+                        @fwrite($sock, (string) $this->payloadDlaUslugi($usluga));
+                        $dodaj($ip, $usluga, $sock, 'recv');
+                        continue;
+                    }
+                    $sock = @stream_socket_client("tcp://{$ip}:{$port}", $errno, $errstr, 0, STREAM_CLIENT_ASYNC_CONNECT);
+                    if ($sock === false) {
+                        continue;
+                    }
+                    stream_set_blocking($sock, false);
+                    $dodaj($ip, $usluga, $sock, 'connect');
+                }
+            }
+
+            // Faza 1: dokończenie połączeń TCP (limit $this->timeout od startu grupy).
+            $deadline = microtime(true) + $this->timeout;
+            while (true) {
+                $write = [];
+                foreach ($gniazdka as $i => $g) {
+                    if ($g['stan'] === 'connect') {
+                        $write[] = $g['sock'];
+                    }
+                }
+                if ($write === []) {
+                    break;
+                }
+                $pozostalo = $deadline - microtime(true);
+                if ($pozostalo <= 0) {
+                    break;
+                }
+                $read   = null;
+                $except = null;
+                $n = @stream_select($read, $write, $except, (int) $pozostalo, (int) (($pozostalo - (int) $pozostalo) * 1_000_000));
+                if ($n === false || $n === 0) {
+                    break;
+                }
+                foreach ($write as $sock) {
+                    $i = $idGniazda[(int) $sock];
+                    $g = $gniazdka[$i];
+                    if (@stream_socket_get_name($sock, true) !== false) {
+                        if ($g['usluga'] === 'open_relay') {
+                            $relay25[$g['ip']] = true;
+                            fclose($sock);
+                            $usun($i);
+                            continue;
+                        }
+                        @fwrite($sock, (string) $this->payloadDlaUslugi($g['usluga']));
+                        $gniazdka[$i]['stan'] = 'recv';
+                        continue;
+                    }
+                    // odmowa połączenia / ICMP — brak wykrycia
+                    fclose($sock);
+                    $usun($i);
+                }
+            }
+
+            // Faza 2: odpowiedzi (limit $this->timeout od końca fazy 1).
+            $deadline = microtime(true) + $this->timeout;
+            while (true) {
+                $read = [];
+                foreach ($gniazdka as $i => $g) {
+                    if ($g['stan'] === 'recv') {
+                        $read[] = $g['sock'];
+                    }
+                }
+                if ($read === []) {
+                    break;
+                }
+                $pozostalo = $deadline - microtime(true);
+                if ($pozostalo <= 0) {
+                    break;
+                }
+                $write  = null;
+                $except = null;
+                $n = @stream_select($read, $write, $except, (int) $pozostalo, (int) (($pozostalo - (int) $pozostalo) * 1_000_000));
+                if ($n === false || $n === 0) {
+                    break;
+                }
+                foreach ($read as $sock) {
+                    $i    = $idGniazda[(int) $sock];
+                    $g    = $gniazdka[$i];
+                    $resp = @fread($sock, 4096);
+                    $szczegoly = $this->ocen($g['usluga'], is_string($resp) && $resp !== '' ? $resp : null);
+                    if ($szczegoly !== null) {
+                        $wyniki[$g['ip']][$g['usluga']] = $szczegoly;
+                    }
+                    fclose($sock);
+                    $usun($i);
+                }
+            }
+        } finally {
+            foreach ($gniazdka as $g) {
+                fclose($g['sock']);
+            }
+        }
+
+        // open_relay: pełna sesja SMTP po kolei, tylko dla IP z otwartym tcp/25.
+        foreach (array_keys($relay25) as $ip) {
+            $w = ($this->relayProbe)($ip, 25, $this->timeout);
+            if ($w !== null) {
+                $wyniki[$ip]['open_relay'] = $w;
+            }
+        }
+
+        $out = [];
+        foreach ($wyniki as $ip => $uslugi) {
+            foreach ($uslugi as $usluga => $szczegoly) {
+                $out[$ip][$usluga] = ['otwarta' => true, 'szczegoly' => $szczegoly];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * @return ?string szczegóły wykrycia albo null gdy usługa zamknięta/niemrawa
      */
     private function probe(string $usluga, string $ip, string $proto, int $port): ?string
     {
+        if ($usluga === 'open_relay') {
+            return ($this->relayProbe)($ip, $port, $this->timeout);
+        }
+        $payload = $this->payloadDlaUslugi($usluga);
+        if ($payload === null) {
+            return null;
+        }
+        $resp = ($this->transport)($proto, $ip, $port, $payload, $this->timeout);
+
+        return $this->ocen($usluga, $resp);
+    }
+
+    /**
+     * Payload probe dla usługi (null dla open_relay — tam sesja SMTP w relayProbe).
+     */
+    private function payloadDlaUslugi(string $usluga): ?string
+    {
         switch ($usluga) {
             case 'open_resolver':
-                $resp = ($this->transport)($proto, $ip, $port, self::pakietDnsRekurencyjny('example.com'), $this->timeout);
-
-                return self::czyOpenResolver($resp) ? 'odpowiada rekurencyjnie (RA, A example.com)' : null;
-            case 'open_relay':
-                return ($this->relayProbe)($ip, $port, $this->timeout);
+                return self::pakietDnsRekurencyjny('example.com');
             case 'ntp_monlist':
-                $resp = ($this->transport)($proto, $ip, $port, self::pakietMonlist(), $this->timeout);
+                return self::pakietMonlist();
+            case 'snmp_public':
+                return self::pakietSnmpPublic();
+            case 'redis_noauth':
+                return "PING\r\n";
+            case 'memcached':
+                return "version\r\n";
+        }
 
+        return null;
+    }
+
+    /**
+     * Ocena odpowiedzi tą samą logiką co probe(): opis wykrycia albo null.
+     */
+    private function ocen(string $usluga, ?string $resp): ?string
+    {
+        switch ($usluga) {
+            case 'open_resolver':
+                return self::czyOpenResolver($resp) ? 'odpowiada rekurencyjnie (RA, A example.com)' : null;
+            case 'ntp_monlist':
                 return self::czyMonlist($resp) ? 'odpowiedź monlist (mode 7)' : null;
             case 'snmp_public':
-                $resp = ($this->transport)($proto, $ip, $port, self::pakietSnmpPublic(), $this->timeout);
-
                 return self::czySnmpPublic($resp) ? 'SNMP community „public” odpowiada' : null;
             case 'redis_noauth':
-                $resp = ($this->transport)($proto, $ip, $port, "PING\r\n", $this->timeout);
-
                 return is_string($resp) && str_starts_with($resp, '+PONG') ? 'PONG bez AUTH' : null;
             case 'memcached':
-                $resp = ($this->transport)($proto, $ip, $port, "version\r\n", $this->timeout);
-
                 return is_string($resp) && str_starts_with($resp, 'VERSION ') ? trim($resp) : null;
         }
 

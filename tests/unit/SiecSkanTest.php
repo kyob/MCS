@@ -1,5 +1,6 @@
 <?php
 
+use App\Libraries\OpcjeMcs;
 use McsPluginy\siec_skan\Serwis;
 use McsPluginy\siec_skan\SkanerUslug;
 use CodeIgniter\Test\CIUnitTestCase;
@@ -172,5 +173,105 @@ final class SiecSkanTest extends CIUnitTestCase
         $mix = Serwis::zakresyDoSkanu('AS, 91.231.70.0/24', $nasze);
         sort($mix);
         $this->assertSame(['91.231.70.0/23', '91.231.70.0/24'], $mix);
+    }
+
+    public function testZakresyDoSkanuWlasnyNumerAsn(): void
+    {
+        $nasze      = ['91.231.70.0/23', '176.97.24.0/21'];
+        $oczekiwane = ['176.97.24.0/21', '91.231.70.0/23'];
+
+        // sam numer własnego ASN i forma AS<numer> rozwijają wszystkie prefixy
+        foreach (['198050', 'AS198050', 'as198050'] as $token) {
+            $wynik = Serwis::zakresyDoSkanu($token, $nasze, 198050);
+            sort($wynik);
+            $this->assertSame($oczekiwane, $wynik, 'token: ' . $token);
+        }
+
+        // obcy numer AS jest ignorowany
+        $this->assertSame([], Serwis::zakresyDoSkanu('AS64496', $nasze, 198050));
+        $this->assertSame([], Serwis::zakresyDoSkanu('64496', $nasze, 198050));
+
+        // wywołanie z dwoma argumentami (ptr_check) działa jak dotąd:
+        // sam numer nie rozwija prefixów, „AS” tak
+        $this->assertSame([], Serwis::zakresyDoSkanu('198050', $nasze));
+        $this->assertSame([], Serwis::zakresyDoSkanu('AS198050', $nasze));
+        $dwa = Serwis::zakresyDoSkanu('AS', $nasze);
+        sort($dwa);
+        $this->assertSame($oczekiwane, $dwa);
+    }
+
+    /**
+     * Ścieżka równoległa na prawdziwych gniazdach: 40 adresów loopback (dwie grupy),
+     * fałszywy Redis tylko na jednym. Adresy 127.66.0.x, żeby nie trafić w usługi hosta.
+     */
+    public function testSkanujWieleRownolegleWykrywaTylkoOtwartaUsluge(): void
+    {
+        $kod = <<<'PHP'
+$s = @stream_socket_server('tcp://127.66.0.35:6379', $e, $m);
+echo $s === false ? "BLAD\n" : "OK\n";
+while ($s !== false) {
+    $c = @stream_socket_accept($s, 10);
+    if ($c === false) { break; }
+    fread($c, 64);
+    fwrite($c, "+PONG\r\n");
+    fclose($c);
+}
+PHP;
+        $proc = proc_open([PHP_BINARY, '-r', $kod], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $rury);
+        $this->assertIsResource($proc);
+
+        try {
+            if (trim((string) fgets($rury[1])) !== 'OK') {
+                $this->markTestSkipped('port 6379 na 127.66.0.35 jest zajęty');
+            }
+            $relay = static fn (string $ip, int $port, float $t): ?string => null;
+            $ips   = array_map(static fn (int $i): string => '127.66.0.' . $i, range(1, 40));
+            $start = microtime(true);
+            $wynik = (new SkanerUslug(null, $relay, 0.5))->skanujWiele($ips);
+
+            $this->assertSame(['127.66.0.35' => ['redis_noauth' => ['otwarta' => true, 'szczegoly' => 'PONG bez AUTH']]], $wynik);
+            $this->assertLessThan(5.0, microtime(true) - $start, 'dwie grupy mają zmieścić się w limitach czasu');
+        } finally {
+            proc_terminate($proc);
+            array_map('fclose', $rury);
+            proc_close($proc);
+        }
+    }
+
+    public function testSkanujWieleZTransportemJakSkanujIp(): void
+    {
+        $transport = static function (string $proto, string $ip, int $port, string $payload, float $t): ?string {
+            if ($port === 6379) {
+                return "+PONG\r\n";
+            }
+            if ($port === 53) {
+                return "\x12\x34\x01\x80" . pack('n', 1) . pack('n', 1) . pack('n', 0) . pack('n', 0);
+            }
+
+            return null;
+        };
+        $s   = new SkanerUslug($transport, static fn (): ?string => null, 0.5);
+        $ips = ['91.231.70.10', '91.231.70.11'];
+
+        $oczekiwane = [];
+        foreach ($ips as $ip) {
+            $w = $s->skanujIp($ip);
+            if ($w !== []) {
+                $oczekiwane[$ip] = $w;
+            }
+        }
+
+        $this->assertSame($oczekiwane, $s->skanujWiele($ips));
+    }
+
+    public function testWzorzecOpcjiCidry(): void
+    {
+        $this->assertTrue(OpcjeMcs::waliduj('mcs.siecSkan.cidry', 'AS')['ok']);
+        $this->assertTrue(OpcjeMcs::waliduj('mcs.siecSkan.cidry', 'AS198050')['ok']);
+        $this->assertTrue(OpcjeMcs::waliduj('mcs.siecSkan.cidry', '198050')['ok']);
+        $this->assertTrue(OpcjeMcs::waliduj('mcs.siecSkan.cidry', '91.231.70.0/24, 91.231.80.0/22')['ok']);
+        $this->assertTrue(OpcjeMcs::waliduj('mcs.siecSkan.cidry', '91.231.70.0/24; AS')['ok']);
+        $this->assertFalse(OpcjeMcs::waliduj('mcs.siecSkan.cidry', 'abc')['ok']);
+        $this->assertFalse(OpcjeMcs::waliduj('mcs.siecSkan.cidry', 'AS198050x')['ok']);
     }
 }
