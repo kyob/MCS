@@ -144,8 +144,21 @@ class Klient
         if (! is_array($data)) {
             return ['ok' => false, 'status' => null, 'blad' => 'rpki-validation: nieprawidłowy JSON'];
         }
+        $surowyStatus = isset($data['status']) && is_string($data['status']) ? strtolower(trim($data['status'])) : '';
+        // tak jak w pluginie rpki: invalid_* → invalid, unknown → not_found
+        $mapaStatusow = [
+            'valid'          => 'valid',
+            'invalid'        => 'invalid',
+            'invalid_asn'    => 'invalid',
+            'invalid_length' => 'invalid',
+            'not_found'      => 'not_found',
+            'unknown'        => 'not_found',
+        ];
+        if (! isset($mapaStatusow[$surowyStatus])) {
+            return ['ok' => false, 'status' => null, 'blad' => 'rpki-validation: brak lub nieznany status'];
+        }
 
-        return ['ok' => true, 'status' => isset($data['status']) ? (string) $data['status'] : null, 'blad' => ''];
+        return ['ok' => true, 'status' => $mapaStatusow[$surowyStatus], 'blad' => ''];
     }
 
     /**

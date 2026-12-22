@@ -427,6 +427,7 @@ class IncydentModel extends Model
      */
     /**
      * @param (callable(string): bool)|null $akceptujIp
+     * @param list<list<string>>|null       $grupyCidr  Filtr AS/CIDR jako warunek SQL przed limitem (issue #440).
      *
      * @return list<array<string, mixed>>
      */
@@ -439,6 +440,7 @@ class IncydentModel extends Model
         ?callable $akceptujIp = null,
         ?string $kategoria = null,
         ?int $port = null,
+        ?array $grupyCidr = null,
     ): array {
         $limit   = max(1, min(1000, $limit));
         $builder = $this->builderWidocznych()
@@ -458,6 +460,7 @@ class IncydentModel extends Model
             $builder->where('i.port', $port);
         }
         $this->dolaczFiltrMinWagi($builder, $minWaga);
+        $this->dolaczFiltrCidrSql($builder, 'i.podmiot', $grupyCidr);
 
         $builder->orderBy('i.ostatnio_widziane', 'DESC');
         $builder->orderBy(

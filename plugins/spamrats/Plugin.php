@@ -2,6 +2,7 @@
 
 namespace McsPluginy\spamrats;
 
+use App\Libraries\BladUi;
 use App\Libraries\Enrichment\SpamratsClient;
 use App\Libraries\Enrichment\SpamratsSerwis;
 use App\Libraries\ImportKoperta;
@@ -47,6 +48,7 @@ class Plugin implements SourcePluginInterface
             return;
         }
 
+        $bladZapisany = false;
         try {
             if ($this->serwis->hasFixture()) {
                 $ip    = '198.51.100.10';
@@ -61,6 +63,7 @@ class Plugin implements SourcePluginInterface
                 $msg = $this->client->brakCredentialsKomunikat();
                 $this->koperta->zakonczBlad($importId, $msg);
                 $this->aktualizujHealth(false, $msg);
+                $bladZapisany = true;
                 throw new RuntimeException($msg);
             }
 
@@ -68,6 +71,7 @@ class Plugin implements SourcePluginInterface
                 $msg = (string) ($wynik['blad'] ?? 'błąd SpamRats');
                 $this->koperta->zakonczBlad($importId, $msg);
                 $this->aktualizujHealth(false, $msg);
+                $bladZapisany = true;
                 throw new RuntimeException($msg);
             }
 
@@ -93,11 +97,19 @@ class Plugin implements SourcePluginInterface
             ]);
             $this->aktualizujHealth(true, $msg);
         } catch (\Throwable $e) {
-            if ($e instanceof RuntimeException) {
+            if ($bladZapisany) {
                 throw $e;
             }
-            $this->koperta->zakonczBlad($importId, $e->getMessage());
-            $this->aktualizujHealth(false, $e->getMessage());
+            try {
+                $this->koperta->zakonczBlad($importId, $e->getMessage());
+            } catch (\Throwable $eZapis) {
+                log_message('error', 'pobierz ' . $this->zrodlo() . ': zapis błędu importu nieudany: ' . $eZapis->getMessage());
+            }
+            try {
+                $this->aktualizujHealth(false, BladUi::komunikat($e, 'pobierz ' . $this->zrodlo()));
+            } catch (\Throwable $eHealth) {
+                log_message('error', 'pobierz ' . $this->zrodlo() . ': zapis health nieudany: ' . $eHealth->getMessage());
+            }
             throw $e;
         }
     }

@@ -2,6 +2,7 @@
 
 namespace McsPluginy\lms_mapowanie;
 
+use App\Libraries\BladUi;
 use App\Libraries\Enrichment\LmsMapowanieSerwis;
 use App\Libraries\ImportKoperta;
 use App\Libraries\SourcePluginInterface;
@@ -47,12 +48,14 @@ class Plugin implements SourcePluginInterface
             return;
         }
 
+        $bladZapisany = false;
         try {
             $wynik = $this->serwis->sync();
             if (! $wynik['ok']) {
                 $msg = (string) ($wynik['blad'] ?? 'błąd sync LMS');
                 $this->koperta->zakonczBlad($importId, $msg);
                 $this->aktualizujHealth(false, $msg);
+                $bladZapisany = true;
                 throw new RuntimeException($msg);
             }
 
@@ -68,11 +71,19 @@ class Plugin implements SourcePluginInterface
             ]);
             $this->aktualizujHealth(true, $msg);
         } catch (\Throwable $e) {
-            if ($e instanceof RuntimeException) {
+            if ($bladZapisany) {
                 throw $e;
             }
-            $this->koperta->zakonczBlad($importId, $e->getMessage());
-            $this->aktualizujHealth(false, $e->getMessage());
+            try {
+                $this->koperta->zakonczBlad($importId, $e->getMessage());
+            } catch (\Throwable $eZapis) {
+                log_message('error', 'pobierz ' . $this->zrodlo() . ': zapis błędu importu nieudany: ' . $eZapis->getMessage());
+            }
+            try {
+                $this->aktualizujHealth(false, BladUi::komunikat($e, 'pobierz ' . $this->zrodlo()));
+            } catch (\Throwable $eHealth) {
+                log_message('error', 'pobierz ' . $this->zrodlo() . ': zapis health nieudany: ' . $eHealth->getMessage());
+            }
             throw $e;
         }
     }

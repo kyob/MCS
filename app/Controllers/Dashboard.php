@@ -159,9 +159,10 @@ class Dashboard extends BaseController
             $filtry['ip'],
             $filtry['minWaga'],
             self::LISTA_MAX,
-            $ctx['akceptujIp'],
+            null,
             $filtry['kategoria'],
             $filtry['port'],
+            $ctx['grupyCidr'],
         );
         $ostatnie = $this->dolaczNowe($ostatnie, 'podmiot');
         $strona   = $this->stronaListy($ostatnie, 'dashboard/incydenty');
@@ -193,9 +194,10 @@ class Dashboard extends BaseController
             $filtry['ip'],
             $filtry['minWaga'],
             1000,
-            $ctx['akceptujIp'],
+            null,
             $filtry['kategoria'],
             $filtry['port'],
+            $ctx['grupyCidr'],
         );
 
         $wierszCsv = static function (array $pola): string {

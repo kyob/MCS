@@ -297,6 +297,40 @@ final class IncydentModelTest extends CIUnitTestCase
     }
 
     /**
+     * Filtr CIDR musi działać w SQL przed limitem: 2001 nowszych wierszy spoza sieci
+     * nie może wypchnąć starszego incydentu z naszej sieci z listy (dawniej filtr IP
+     * działał w PHP dopiero po pobraniu max 2000 najnowszych wierszy).
+     */
+    public function testOstatnieIncydentyFiltrCidrSqlPrzedLimitem(): void
+    {
+        $teraz = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+
+        $wiersze = [];
+        for ($i = 0; $i < 2001; $i++) {
+            $wiersze[] = [
+                'zrodlo'            => 'shadowserver',
+                'klucz_dedupu'      => 'poza-' . $i,
+                'podmiot_typ'       => 'ip',
+                'podmiot'           => '203.0.113.' . ($i % 250 + 1),
+                'pierwsze_widziane' => $teraz->modify('-1 hour')->format('Y-m-d H:i:s'),
+                'ostatnio_widziane' => $teraz->modify('-' . ($i + 1) . ' seconds')->format('Y-m-d H:i:s'),
+                'waga'              => 'high',
+                'kategoria'         => 'other',
+                'tytul'             => 'Poza siecią ' . $i,
+                'ukryty_w_ui'       => 0,
+            ];
+        }
+        $this->db->table('mcs_incydenty')->insertBatch($wiersze);
+        $this->wstawIncydent('shadowserver', 'nasz-1', '91.231.70.5', 'critical', $teraz->modify('-2 hours')->format('Y-m-d H:i:s'));
+
+        $lista = model(IncydentModel::class)->ostatnieIncydenty(7, null, null, null, 40, null, null, null, [['91.231.70.0/24']]);
+
+        $this->assertCount(1, $lista);
+        $this->assertSame('91.231.70.5', $lista[0]['podmiot']);
+        $this->assertSame('nasz-1', $lista[0]['klucz_dedupu']);
+    }
+
+    /**
      * @param bool $ukrytyWUi
      */
     private function wstawIncydent(

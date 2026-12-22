@@ -14,6 +14,8 @@ use App\Libraries\OpcjeMcs;
  * Resolver: lokalny unbound (mcs.revDns.resolver, domyślnie 127.0.0.1) — jak skaner DNSBL,
  * nie systemowy resolv.conf. Timeout: mcs.revDns.timeoutMs (domyślnie 300 ms).
  * Timeout / NXDOMAIN / błąd / śmieciowy pakiet → null (fallback „bez PTR”).
+ * zapytaj() rozróżnia te stany (ok / brak / blad) — potrzebne pluginowi ptr_check,
+ * żeby nie zgłaszać „brak PTR” gdy resolver w ogóle nie odpowiedział.
  */
 final class PtrResolver
 {
@@ -37,12 +39,31 @@ final class PtrResolver
 
     /**
      * Hostname PTR albo null. Całość ograniczona twardym timeoutem — nigdy nie blokuje dłużej.
+     * Zachowanie bez zmian (nazwa albo null); do rozróżnienia „brak PTR” od błędu
+     * resolvera służy zapytaj().
      */
     public function lookup(string $ip): ?string
     {
-        $ip = trim($ip);
+        $wynik = $this->zapytaj($ip);
+
+        return $wynik['stan'] === 'ok' ? $wynik['nazwa'] : null;
+    }
+
+    /**
+     * Zapytanie PTR ze stanem odpowiedzi:
+     * - ok   — jest rekord PTR (nazwa w 'nazwa'),
+     * - brak — poprawna odpowiedź o zgodnym id: RCODE 0 bez PTR albo RCODE 3 (NXDOMAIN),
+     * - blad — timeout, błąd gniazda, ICMP, inny RCODE (SERVFAIL, REFUSED…), uszkodzony
+     *          lub niezgodny pakiet, nieprawidłowy IP, wyjątek.
+     *
+     * @return array{stan: 'ok'|'brak'|'blad', nazwa: ?string}
+     */
+    public function zapytaj(string $ip): array
+    {
+        $blad = ['stan' => 'blad', 'nazwa' => null];
+        $ip   = trim($ip);
         if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
-            return null;
+            return $blad;
         }
 
         $socket = null;
@@ -55,18 +76,18 @@ final class PtrResolver
             $msg    = '';
             $socket = @stream_socket_client('udp://' . $this->serwer . ':' . $this->port, $err, $msg, $this->timeout);
             if ($socket === false) {
-                return null;
+                return $blad;
             }
             stream_set_blocking($socket, false);
             if (@fwrite($socket, $pak) !== strlen($pak)) {
-                return null;
+                return $blad;
             }
 
             $termin = microtime(true) + $this->timeout;
             while (true) {
                 $pozostaje = $termin - microtime(true);
                 if ($pozostaje <= 0.0) {
-                    return null; // twardy timeout — dalej już nie czekamy
+                    return $blad; // twardy timeout — dalej już nie czekamy
                 }
                 $czytaj = [$socket];
                 $zapis  = null;
@@ -79,18 +100,74 @@ final class PtrResolver
                 }
                 $buf = @stream_socket_recvfrom($socket, 4096);
                 if ($buf === false || $buf === '') {
-                    return null; // ICMP/odmowa (np. port zamknięty) — nie czekamy do końca
+                    return $blad; // ICMP/odmowa (np. port zamknięty) — nie czekamy do końca
                 }
 
-                return self::parsujPtr($buf, $id);
+                return self::klasyfikujOdpowiedz($buf, $id);
             }
         } catch (\Throwable) {
-            return null;
+            return $blad;
         } finally {
             if (is_resource($socket)) {
                 fclose($socket);
             }
         }
+    }
+
+    /**
+     * Klasyfikacja odebranego pakietu DNS (bez sieci — czyste przetwarzanie bufora).
+     * Ucięta nazwa rzuca wyjątek (łapie go zapytaj() → stan 'blad').
+     *
+     * @return array{stan: 'ok'|'brak'|'blad', nazwa: ?string}
+     */
+    private static function klasyfikujOdpowiedz(string $buf, int $oczekiwaneId): array
+    {
+        $blad = ['stan' => 'blad', 'nazwa' => null];
+        if (strlen($buf) < 12) {
+            return $blad;
+        }
+        $h = unpack('nid/nflagi/nqd/nan/nns/nar', substr($buf, 0, 12));
+        if ($h === false || ($h['flagi'] & 0x8000) === 0 || $h['id'] !== $oczekiwaneId) {
+            return $blad; // nie jest odpowiedzią albo należy do innego zapytania
+        }
+        $rcode = $h['flagi'] & 0x000F;
+        if ($rcode === DnsPakiet::RCODE_NXDOMAIN) {
+            return ['stan' => 'brak', 'nazwa' => null];
+        }
+        if ($rcode !== DnsPakiet::RCODE_NOERROR) {
+            return $blad; // SERVFAIL / REFUSED / inne — resolver odpowiedział błędem, nie „brakiem PTR”
+        }
+
+        $dlugosc = strlen($buf);
+        $off     = 12;
+        for ($i = 0; $i < $h['qd']; $i++) {
+            $off = self::pominNazwe($buf, $off) + 4;
+            if ($off > $dlugosc) {
+                return $blad;
+            }
+        }
+        for ($i = 0; $i < $h['an']; $i++) {
+            $off = self::pominNazwe($buf, $off);
+            if ($off + 10 > $dlugosc) {
+                return $blad;
+            }
+            $r = unpack('ntyp/nklasa/Nttl/ndl', substr($buf, $off, 10));
+            if ($r === false) {
+                return $blad;
+            }
+            $off += 10;
+            if ($off + $r['dl'] > $dlugosc) {
+                return $blad;
+            }
+            if ($r['typ'] === self::TYP_PTR) {
+                [$nazwa] = self::czytajNazwe($buf, $off);
+
+                return $nazwa === '' ? ['stan' => 'brak', 'nazwa' => null] : ['stan' => 'ok', 'nazwa' => $nazwa];
+            }
+            $off += $r['dl'];
+        }
+
+        return ['stan' => 'brak', 'nazwa' => null];
     }
 
     /**

@@ -13,6 +13,7 @@ use App\Libraries\Enrichment\SpamratsClient;
 use App\Libraries\Enrichment\TorvpnSerwis;
 use App\Libraries\Enrichment\SpamratsSerwis;
 use App\Libraries\Enrichment\SpeedtestSerwis;
+use App\Libraries\CpeTrafienia;
 use App\Libraries\CzasUi;
 use App\Libraries\LimitForce;
 use App\Libraries\OpcjeMcs;
@@ -219,15 +220,9 @@ class Ip extends BaseController
         // Podatne CPE klienta (genieacs_cve) dla tego IP.
         $cpeTrafienia = [];
         try {
-            $cpeTrafienia = db_connect()->table('mcs_genieacs_cve_trafienia')
-                ->select('device_id, model, producent, firmware, cve, kev, epss_score')
-                ->where('external_ip', $ip)
-                ->where('aktywne', true)
-                ->orderBy('kev', 'DESC')
-                ->orderBy('epss_score', 'DESC')
-                ->limit(50)
-                ->get()->getResultArray();
-        } catch (\Throwable) {
+            $cpeTrafienia = (new CpeTrafienia())->dlaIp($ip);
+        } catch (\Throwable $e) {
+            log_message('error', 'karta IP, podatne CPE: ' . $e->getMessage());
             $cpeTrafienia = [];
         }
 

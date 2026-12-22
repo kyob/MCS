@@ -170,6 +170,70 @@ final class RipeAuditTest extends CIUnitTestCase
         $this->assertSame('valid', $r['status']);
     }
 
+    public function testKlientRoaMapujeStatusy(): void
+    {
+        $przypadki = [
+            'valid'          => 'valid',
+            'invalid'        => 'invalid',
+            'invalid_asn'    => 'invalid',
+            'invalid_length' => 'invalid',
+            'not_found'      => 'not_found',
+            'unknown'        => 'not_found',
+        ];
+        foreach ($przypadki as $surowy => $oczekiwany) {
+            $http = static fn (string $u): array => ['ok' => true, 'http_code' => 200, 'body' => json_encode([
+                'data' => ['status' => $surowy],
+            ]), 'blad' => ''];
+            $k = new Klient('https://rest.db.ripe.net', 'https://stat.ripe.net/data', 5, $http);
+            $r = $k->roa(198050, '91.231.80.0/22');
+
+            $this->assertTrue($r['ok'], 'status: ' . $surowy);
+            $this->assertSame($oczekiwany, $r['status'], 'status: ' . $surowy);
+        }
+    }
+
+    public function testKlientRoaBrakStatusuToBlad(): void
+    {
+        $http = static fn (string $u): array => ['ok' => true, 'http_code' => 200, 'body' => json_encode([
+            'data' => ['coś_innego' => 'x'],
+        ]), 'blad' => ''];
+        $k = new Klient('https://rest.db.ripe.net', 'https://stat.ripe.net/data', 5, $http);
+        $r = $k->roa(198050, '91.231.80.0/22');
+
+        $this->assertFalse($r['ok']);
+        $this->assertNull($r['status']);
+        $this->assertSame('rpki-validation: brak lub nieznany status', $r['blad']);
+    }
+
+    public function testKlientRoaNieznanyStatusToBlad(): void
+    {
+        $http = static fn (string $u): array => ['ok' => true, 'http_code' => 200, 'body' => json_encode([
+            'data' => ['status' => 'cos_nieznanego'],
+        ]), 'blad' => ''];
+        $k = new Klient('https://rest.db.ripe.net', 'https://stat.ripe.net/data', 5, $http);
+        $r = $k->roa(198050, '91.231.80.0/22');
+
+        $this->assertFalse($r['ok']);
+        $this->assertNull($r['status']);
+        $this->assertSame('rpki-validation: brak lub nieznany status', $r['blad']);
+    }
+
+    public function testRoaInvalidAsnKonczySieWagaCritical(): void
+    {
+        $http = static fn (string $u): array => ['ok' => true, 'http_code' => 200, 'body' => json_encode([
+            'data' => ['status' => 'invalid_asn'],
+        ]), 'blad' => ''];
+        $k = new Klient('https://rest.db.ripe.net', 'https://stat.ripe.net/data', 5, $http);
+        $r = $k->roa(198050, '91.231.80.0/22');
+
+        $this->assertTrue($r['ok']);
+        $this->assertSame('invalid', $r['status']);
+
+        $w = $this->serwis()->ocenObiekt('route', '91.231.80.0/22', 'ALFA', null, $r['status']);
+        $this->assertTrue($w['problem']);
+        $this->assertSame('critical', $w['waga']);
+    }
+
     public function testAsnZOpcjiPusteDajeWlasnyAs(): void
     {
         // pusta opcja w środowisku testowym → fallback do AsMatcher::asn() (>= 1)

@@ -2,6 +2,7 @@
 
 namespace McsPluginy\sprawdz_pomiary;
 
+use App\Libraries\BladUi;
 use App\Libraries\Enrichment\SprawdzPomiarySerwis;
 use App\Libraries\ImportKoperta;
 use App\Libraries\PluginOpisPolaczenia;
@@ -49,12 +50,14 @@ class Plugin implements SourcePluginInterface
             return;
         }
 
+        $bladZapisany = false;
         try {
             $wynik = $this->serwis->sync();
             if (! $wynik['ok']) {
                 $msg = (string) ($wynik['blad'] ?? 'błąd importu pomiarów');
                 $this->koperta->zakonczBlad($importId, $msg);
                 $this->aktualizujHealth(false, $msg);
+                $bladZapisany = true;
                 throw new RuntimeException($msg);
             }
 
@@ -78,16 +81,25 @@ class Plugin implements SourcePluginInterface
             try {
                 $alerty = $this->serwis->alerty();
                 $msg   .= sprintf(', alerty: klienci=%d, sieci=%d', $alerty['klienci'], $alerty['sieci']);
-            } catch (\Throwable) {
+            } catch (\Throwable $e) {
+                log_message('error', BladUi::komunikat($e, 'sprawdz_pomiary alerty'));
                 $msg .= ', alerty: błąd';
             }
             $this->aktualizujHealth(true, $msg);
         } catch (\Throwable $e) {
-            if ($e instanceof RuntimeException) {
+            if ($bladZapisany) {
                 throw $e;
             }
-            $this->koperta->zakonczBlad($importId, $e->getMessage());
-            $this->aktualizujHealth(false, $e->getMessage());
+            try {
+                $this->koperta->zakonczBlad($importId, $e->getMessage());
+            } catch (\Throwable $eZapis) {
+                log_message('error', 'pobierz ' . $this->zrodlo() . ': zapis błędu importu nieudany: ' . $eZapis->getMessage());
+            }
+            try {
+                $this->aktualizujHealth(false, BladUi::komunikat($e, 'pobierz ' . $this->zrodlo()));
+            } catch (\Throwable $eHealth) {
+                log_message('error', 'pobierz ' . $this->zrodlo() . ': zapis health nieudany: ' . $eHealth->getMessage());
+            }
             throw $e;
         }
     }
