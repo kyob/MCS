@@ -63,9 +63,9 @@ final class OpcjeMcs
         ];
         $d['mcs.siecSkan.cidry'] = [
             'grupa' => 'Sieć / AS', 'etykieta' => 'Skan narażonych usług — zakresy CIDR lub „AS” (cały własny AS)', 'typ' => 'text?', 'domyslna' => '',
-            'wzorzec'  => '/^(AS|[0-9a-fA-F:.,\/\s])+$/i',
-            'blad_wzorzec' => 'lista CIDR IPv4 (np. 91.231.70.0/24) lub „AS” = wszystkie prefixy własnego AS; maska /21–/32, tylko własny AS',
-            'opis'     => 'Puste = skan wyłączony. „AS” = wszystkie prefixy IPv4 z „ASN globalny” (prefixy krótsze niż /21 są pomijane; podaj je jako mniejsze CIDR-y). Skanowane porty: 53 (open resolver), 25 (open relay), 123/udp (monlist), 161/udp (SNMP public), 6379, 11211.',
+            'wzorzec'  => '/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(\/\d{1,2})?|AS\d{0,10}|\d{1,10})([\s,;]+(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(\/\d{1,2})?|AS\d{0,10}|\d{1,10}))*[\s,;]*$/i',
+            'blad_wzorzec' => 'tokeny rozdzielone spacją, przecinkiem lub średnikiem: „AS”, „AS<numer>” albo „<numer>” (numer własnego ASN z opcji „ASN globalny”, np. 198050) albo IPv4 z opcjonalną maską (np. 91.231.70.0/24); maska /21–/32, tylko własny AS',
+            'opis'     => 'Puste = skan wyłączony. „AS” (albo „AS198050” / „198050” — numer własnego ASN) = wszystkie prefixy IPv4 z „ASN globalny” (prefixy krótsze niż /21 są pomijane; podaj je jako mniejsze CIDR-y). Skan idzie porcjami w kolejnych przebiegach crona. Skanowane porty: 53 (open resolver), 25 (open relay), 123/udp (monlist), 161/udp (SNMP public), 6379, 11211.',
         ];
         $d['mcs.siecSkan.coGodzin'] = [
             'grupa' => 'Sieć / AS', 'etykieta' => 'Skan narażonych usług — co N godzin', 'typ' => 'int', 'domyslna' => '12', 'min' => 1, 'max' => 168,
