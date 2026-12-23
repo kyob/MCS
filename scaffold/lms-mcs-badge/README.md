@@ -1,29 +1,10 @@
 # Scaffold: LMSMcsBadgePlugin (Faza 5)
 
-**Uwaga:** to jest **szkic w repo MCS**, nie instalacja produkcyjna.
+Znaczek na karcie komputera w LMS+: liczba zgłoszeń, waga i źródła z MCS. Kierunek: **LMS pyta MCS**.
+Mapowanie IP → abonent to osobna integracja: [lms-mcs-mapowanie](../lms-mcs-mapowanie/README.md).
 
-- **Nie kopiować** automatycznie do `/var/www/html/lmsplus` bez akceptacji.
-- Na CT MCS drzewo LMS zwykle **niedostępne** — instalację robi operator na hoście LMS (najpierw staging).
+- Plugin instaluje operator na hoście LMS. MCS nie robi tego automatycznie.
 - Plugin jest **cienki**: tylko HTTP do MCS `/api/badge` (+ opcjonalnie `?ips=`) + deep link. Bez lokalnego indeksu, bez AbuseIPDB, bez Shadowserver/Play/…
-
-## Status instalacji (2026-09-12)
-
-| Środowisko | Stan |
-|------------|------|
-| MCS `GET /api/badge?ip=` | **OK** (200/401) |
-| LMS drzewo | `user@192.0.2.50:/var/www/html/lmsplus` |
-| Scaffold na LMS | `~/mcs-badge-staging/lms-mcs-badge/` (LMS+ handlers + `templates/node/nodeinfobox.html`) |
-| `[mcs]` w `/etc/lms/lms.ini` | **OK** |
-| `phpui.plugins` → `LMSMcsBadgePlugin` | **OK** |
-| Runtime | autoload bridge ze stagingu (do `composer dump-autoload` jako root) |
-| Smoke | node `9910` / `192.0.2.50` → `liczba>0` |
-| Cutover fetch | SNDS + N6 soft-off; MojeCert timer = leftover root |
-
-### Opcjonalnie — pełna kopia do `plugins/` (root)
-
-```bash
-bash ~/mcs-badge-staging/update-mcs-badge-fix.sh
-```
 
 ## Config LMS (bez sekretów w gicie)
 
@@ -57,7 +38,7 @@ timeout = 5
 
 ## Kroki instalacji (operator — host LMS)
 
-Wykonuj na **staging**, dopiero potem prod.
+Jeśli masz testowy LMS, zacznij od niego.
 
 1. **Sieć:** z hosta LMS sprawdź, że MCS odpowiada (bez wypisywania tokenu):
    ```bash

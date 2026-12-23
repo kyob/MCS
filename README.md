@@ -54,6 +54,23 @@ Enrichment `abuseipdb` nie jest wtyczką — działa jako serwis: `php spark mcs
 - Klucze API ustawiasz w `.env` albo przyciskiem „Klucz” na wierszu wtyczki w `/admin/pluginy` (np. GreyNoise, ThreatFox, URLhaus, SNDS).
 - Enrichment nie trafia do indeksu badge — osobne tabele `mcs_enrichment_*` i widoki `/dashboard/{dnsbl,spamhaus,threatfox,speedtest}`.
 
+## Integracja z LMS+
+
+MCS działa bez LMS. Z LMS+ łączą go dwie niezależne integracje. Możesz włączyć jedną albo obie.
+
+| | Mapowanie | Badge |
+|---|---|---|
+| Kierunek | MCS pyta LMS | LMS pyta MCS |
+| Pytanie | Do kogo należy ten adres IP? | Czy ten adres IP ma zgłoszenia? |
+| Efekt | komputer i abonent na karcie IP w MCS | znaczek ze zgłoszeniami na karcie komputera w LMS |
+| Plugin na hoście LMS | [lms-mcs-mapowanie](scaffold/lms-mcs-mapowanie/README.md) | [lms-mcs-badge](scaffold/lms-mcs-badge/README.md) |
+| Token w `.env` MCS | `mcs.lms.mapToken` | `mcs.badgeToken` |
+| Token w `lms.ini`, sekcja `[mcs]` | `map_token` | `badge_token` |
+
+W każdej integracji token musi być taki sam po obu stronach. Dla mapowania i badge użyj dwóch różnych tokenów.
+
+Mapowanie może też czytać bezpośrednio z bazy PostgreSQL LMS (`mcs.lms.db*`), bez pluginu. Zalecamy plugin, bo nie wymaga udostępniania bazy.
+
 ## Wymagania
 
 - PHP 8.2 lub nowszy, rozszerzenia wymagane przez CodeIgniter 4.7
@@ -96,7 +113,7 @@ vendor/bin/phpunit
 - Źródła: wtyczki w `plugins/{zrodlo}/` (interfejs `SourcePluginInterface`). Opis kontraktu: [plugins/README.md](plugins/README.md).
 - Nowe źródła startują jako wstrzymane (`import_wstrzymany=true`). Włączasz je świadomie w panelu.
 - Błąd pobrania nigdy nie oznacza "czysto". Brak danych jest osobnym statusem.
-- Integracje na hoście LMS+ siedzą w `scaffold/`: [lms-mcs-badge](scaffold/lms-mcs-badge/README.md) (badge API) i [lms-mcs-mapowanie](scaffold/lms-mcs-mapowanie/README.md) (IP → komputer/abonent). Każdy katalog ma własną instrukcję instalacji.
+- Pluginy dla hosta LMS+ są w `scaffold/`, każdy z własną instrukcją instalacji. Opis: [Integracja z LMS+](#integracja-z-lms).
 
 ## Bezpieczeństwo
 
