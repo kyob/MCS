@@ -9,7 +9,7 @@
         "source": "https://github.com/kyob/MCS"
     },
     "require": {
-        "php": "^8.2",
+        "php": "^8.4",
         "codeigniter4/framework": "^4.7",
         "laminas/laminas-escaper": "2.18.0"
     },

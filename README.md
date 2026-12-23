@@ -2,7 +2,7 @@
 
 Panel i zbieracz zgłoszeń o reputacji sieci dla małego ISP. MCS zbiera zgłoszenia nadużyć i listingi z wielu źródeł, łączy je z adresami IP własnej sieci (AS) i pokazuje jeden obraz: co jest zgłoszone, przez kogo i co z tym zrobić.
 
-![PHP](https://img.shields.io/badge/PHP-%5E8.2-777bb4) ![CodeIgniter](https://img.shields.io/badge/CodeIgniter-4.7-ee4623) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-required-336791) ![License](https://img.shields.io/badge/license-MIT-green)
+![PHP](https://img.shields.io/badge/PHP-%5E8.4-777bb4) ![CodeIgniter](https://img.shields.io/badge/CodeIgniter-4.7-ee4623) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-required-336791) ![License](https://img.shields.io/badge/license-MIT-green)
 
 ![Panel MCS: filtry, liczniki incydentów i trendy dzienne źródeł zgłoszeń](docs/dashboard.jpg)
 
@@ -73,7 +73,7 @@ Mapowanie może też czytać bezpośrednio z bazy PostgreSQL LMS (`mcs.lms.db*`)
 
 ## Wymagania
 
-- PHP 8.2 lub nowszy, rozszerzenia wymagane przez CodeIgniter 4.7
+- PHP 8.4 lub nowszy, rozszerzenia wymagane przez CodeIgniter 4.7
 - PostgreSQL
 - Composer
 - Dla skanera DNSBL: lokalny resolver rekurencyjny (np. `unbound` na 127.0.0.1)
