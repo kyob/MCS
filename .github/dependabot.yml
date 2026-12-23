@@ -1,0 +1,20 @@
+# Dependabot: PR z aktualizacjami zależności, raz w tygodniu.
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      composer-drobne:
+        update-types:
+          - minor
+          - patch
+
+  # Akcje CI są przypięte do SHA. Dependabot podnosi SHA i komentarz z wersją.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
