@@ -477,7 +477,7 @@ $genieacsPassword = is_array($genieacs['password'] ?? null) ? $genieacs['passwor
                         <?php else: ?>
                             <span class="badge text-bg-secondary">nie ustawione</span>
                         <?php endif; ?>
-                        — puste pole usuwa hasło z panelu.
+                        — puste pole usuwa hasło z panelu. Zmiana adresu wymaga podania hasła.
                     </div>
                 </div>
             </div>
@@ -535,7 +535,7 @@ $spToken = is_array($sp['token'] ?? null) ? $sp['token'] : ['ustawiony' => false
                         <?php else: ?>
                             <span class="badge text-bg-secondary">nie ustawiony</span>
                         <?php endif; ?>
-                        — puste pole zostawia obecny token.
+                        — puste pole zostawia obecny token. Zmiana adresu wymaga podania tokenu.
                     </div>
                     <div class="form-check mt-1">
                         <input class="form-check-input" type="checkbox" value="1" id="usun_token_sp" name="usun_token">

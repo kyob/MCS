@@ -4,6 +4,7 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Libraries\DashboardFiltry;
+use App\Libraries\DziennikAudytu;
 use App\Libraries\OpcjeMcs;
 use App\Libraries\Siec\AsMatcher;
 use App\Libraries\Siec\CidrMatcher;
@@ -89,6 +90,12 @@ class Ustawienia extends BaseController
             )->withInput();
         }
 
+        DziennikAudytu::zapisz('ustawienia zmienione', [
+            'as_wlaczone' => $wlaczone,
+            'rev_dns'     => $revDnsWlacz,
+            'as_cidry'    => implode(',', $lista),
+        ]);
+
         $ile = count($lista);
         $asn = AsMatcher::asn();
         $czesci = [];
@@ -124,6 +131,8 @@ class Ustawienia extends BaseController
                 'Nie udało się przywrócić domyślnych prefiksów.',
             );
         }
+
+        DziennikAudytu::zapisz('prefiksy AS domyslne przywrocone', ['asn' => $asn]);
 
         return redirect()->to('/admin/ustawienia')->with(
             'komunikat',

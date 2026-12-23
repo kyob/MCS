@@ -356,6 +356,93 @@ final class OpcjeMcsTest extends CIUnitTestCase
         $this->assertSame(2, $wynik['zmienione']);
     }
 
+    private const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+    /**
+     * @param array<string, string> $db
+     * @param array<string, string> $env
+     * @param array<string, string> $post
+     * @param list<string>          $przywroc
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerSekretDlaUrl')]
+    public function testZmianaAdresuWymagaSekretu(array $db, array $env, array $post, array $przywroc, bool $ok): void
+    {
+        foreach ($env as $k => $v) {
+            $this->ustawEnv($k, $v);
+        }
+        $model = $this->modelZ($db);
+        $model->method('ustaw')->willReturn(true);
+        $model->method('delete')->willReturn(true);
+        if (! $ok) {
+            $model->expects($this->never())->method('ustaw');
+            $model->expects($this->never())->method('delete');
+        }
+
+        $wynik = OpcjeMcs::zapisz($model, $post, $przywroc);
+        $this->assertSame($ok, $wynik['ok'], json_encode($wynik['bledy'], JSON_UNESCAPED_UNICODE) ?: '');
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, array<string, string>, array<string, string>, list<string>, bool}>
+     */
+    public static function providerSekretDlaUrl(): iterable
+    {
+        $u     = 'mcs.sprawdzPomiary.url';
+        $s     = 'mcs.sprawdzPomiary.token';
+        $nbi   = 'mcs.genieacs.nbi';
+        $haslo = 'mcs.genieacs.password';
+        $stary = 'https://dobry.example.net/api.php';
+        $nowy  = 'https://obcy.example.org/api.php';
+        $tok   = self::TOKEN;
+        $inny  = strrev($tok);
+
+        yield 'nowy host bez tokenu' => [[$u => $stary, $s => $tok], [], [$u => $nowy], [], false];
+        yield 'nowy port bez tokenu' => [[$u => $stary, $s => $tok], [], [$u => 'https://dobry.example.net:8443/api.php'], [], false];
+        yield 'nowy host z tokenem' => [[$u => $stary, $s => $tok], [], [$u => $nowy, $s => $inny], [], true];
+        yield 'nowa ścieżka, ten sam host' => [[$u => $stary, $s => $tok], [], [$u => 'https://dobry.example.net/v2/api.php'], [], true];
+        yield 'adres z pustego przy tokenie z bazy' => [[$u => '', $s => $tok], [], [$u => $nowy], [], false];
+        yield 'token z .env, adres z panelu' => [[], [$u => $stary, $s => $tok], [$u => $nowy], [], false];
+        yield 'usunięcie tokenu przywraca .env na obcy adres' => [[$u => $nowy, $s => $inny], [$u => $stary, $s => $tok], [$s => ''], [], false];
+        yield 'przywroc tokenu na obcy adres' => [[$u => $nowy, $s => $inny], [$u => $stary, $s => $tok], [], [$s], false];
+        yield 'przywroc ma pierwszeństwo przed podanym tokenem' => [[$u => $stary, $s => $inny], [$u => $stary, $s => $tok], [$u => $nowy, $s => $inny], [$s], false];
+        yield 'powrót adresu do .env' => [[$u => $nowy, $s => $inny], [$u => $stary, $s => $tok], [], [$u, $s], true];
+        yield 'usunięcie tokenu bez .env' => [[$u => $stary, $s => $tok], [], [$u => $nowy, $s => ''], [], true];
+        yield 'sam token' => [[$u => $stary, $s => $tok], [], [$s => $inny], [], true];
+        yield 'genieacs przez formularz opcji' => [[$nbi => 'https://acs.example.net:7557', $haslo => 'tajne'], [], [$nbi => 'http://obcy.example.org'], [], false];
+        yield 'genieacs z hasłem' => [[$nbi => 'https://acs.example.net:7557', $haslo => 'tajne'], [], [$nbi => 'https://nowy.example.net:7557', $haslo => 'nowe'], [], true];
+        yield 'genieacs: http zamiast https' => [[$nbi => 'https://acs.example.net:7557', $haslo => 'tajne'], [], [$nbi => 'http://acs.example.net:7557'], [], false];
+    }
+
+    public function testPusteHasloGenieacsNieWracaZEnv(): void
+    {
+        $this->ustawEnv('mcs.genieacs.nbi', 'https://acs.example.net:7557');
+        $this->ustawEnv('mcs.genieacs.password', 'haslo-z-env');
+        $zapisane = [];
+        $model    = $this->modelZ([]);
+        $model->method('ustaw')->willReturnCallback(static function (string $k, string $w) use (&$zapisane): bool {
+            $zapisane[$k] = $w;
+
+            return true;
+        });
+
+        $wynik = OpcjeMcs::zapisz($model, ['mcs.genieacs.nbi' => 'https://obcy.example.org', 'mcs.genieacs.password' => '']);
+
+        $this->assertTrue($wynik['ok']);
+        $this->assertSame('', $zapisane['mcs.genieacs.password']);
+    }
+
+    public function testZmianaOpcjiTrafiaDoLoguBezSekretu(): void
+    {
+        $model = $this->modelZ([]);
+        $model->method('ustaw')->willReturn(true);
+
+        OpcjeMcs::zapisz($model, ['mcs.badge.maxIpsBatch' => '200', 'mcs.sprawdzPomiary.token' => self::TOKEN]);
+
+        $this->assertLogContains('notice', 'MCS opcja zmieniona klucz=mcs.badge.maxIpsBatch wartosc=200');
+        $this->assertLogContains('notice', 'klucz=mcs.sprawdzPomiary.token wartosc=(sekret zmieniony)');
+        $this->assertFalse(\CodeIgniter\Test\TestLogger::didLog('notice', self::TOKEN, false));
+    }
+
     public function testWidokOpcjiMaPolaICsrf(): void
     {
         $html = view('admin/ustawienia/opcje', [

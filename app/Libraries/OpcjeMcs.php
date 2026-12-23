@@ -23,6 +23,12 @@ final class OpcjeMcs
 
     private const DOBA = 86400;
 
+    /** Adres API => sekret, który MCS wysyła na ten adres. */
+    private const SEKRET_DLA_URL = [
+        'mcs.genieacs.nbi'       => 'mcs.genieacs.password',
+        'mcs.sprawdzPomiary.url' => 'mcs.sprawdzPomiary.token',
+    ];
+
     private static ?UstawieniaModel $model = null;
 
     private static bool $modelWstrzykniety = false;
@@ -725,6 +731,9 @@ final class OpcjeMcs
             }
         }
 
+        if ($bledy === []) {
+            $bledy = self::bledySekretuDlaUrl($plan, $wartosci);
+        }
         if ($bledy !== []) {
             return ['ok' => false, 'bledy' => $bledy, 'zmienione' => 0];
         }
@@ -733,11 +742,101 @@ final class OpcjeMcs
         foreach ($plan as $klucz => $wartosc) {
             $wynik = $wartosc === null ? $model->delete($klucz) !== false : $model->ustaw($klucz, $wartosc);
             $ok    = $ok && $wynik;
+            if ($wynik) {
+                self::logujZmiane($klucz, $wartosc);
+            }
         }
         self::resetuj();
         self::ustawModel($model);
 
         return ['ok' => $ok, 'bledy' => $ok ? [] : ['_' => 'błąd zapisu w mcs_ustawienia'], 'zmienione' => count($plan)];
+    }
+
+    /**
+     * Zapisany sekret nie może trafić na adres, który ktoś dopiero wpisał w panelu.
+     * Zmiana adresu (schemat, host, port) albo powrót sekretu z .env wymaga podania sekretu w tym samym zapisie.
+     * Adres z .env jest zaufany.
+     *
+     * @param array<string, string|null> $plan     zmiany do zapisu (null = usuń wiersz DB)
+     * @param array<string, mixed>       $wartosci wartości z formularza
+     *
+     * @return array<string, string>
+     */
+    private static function bledySekretuDlaUrl(array $plan, array $wartosci): array
+    {
+        $bledy = [];
+        foreach (self::SEKRET_DLA_URL as $kUrl => $kSekret) {
+            if (! array_key_exists($kUrl, $plan) && ! array_key_exists($kSekret, $plan)) {
+                continue;
+            }
+            $sekretTeraz = self::tekst($kSekret);
+            $sekretPo    = self::poZapisie($kSekret, $plan);
+            $urlPo       = self::poZapisie($kUrl, $plan);
+            if ($sekretPo === '' || $urlPo === '') {
+                continue;
+            }
+            // Porównanie z wartością po zapisie: „przywróć” ma pierwszeństwo przed wartością z formularza.
+            $podany = $wartosci[$kSekret] ?? '';
+            if (is_scalar($podany) && trim((string) $podany) === $sekretPo) {
+                continue;
+            }
+
+            $cel = self::poczatekUrl($urlPo);
+            if ($cel === self::poczatekUrl(self::zEnvLubDomyslna($kUrl))) {
+                continue;
+            }
+            if ($cel === self::poczatekUrl(self::tekst($kUrl)) && $sekretPo === $sekretTeraz) {
+                continue;
+            }
+
+            $def          = self::definicje()[$kSekret];
+            $bledy[$kUrl] = $def['grupa'] . ': zmiana adresu wymaga ponownego podania pola „' . $def['etykieta'] . '”';
+        }
+
+        return $bledy;
+    }
+
+    /**
+     * @param array<string, string|null> $plan
+     */
+    private static function poZapisie(string $klucz, array $plan): string
+    {
+        if (! array_key_exists($klucz, $plan)) {
+            return self::tekst($klucz);
+        }
+
+        return $plan[$klucz] ?? self::zEnvLubDomyslna($klucz);
+    }
+
+    private static function zEnvLubDomyslna(string $klucz): string
+    {
+        $env = env($klucz);
+
+        return is_scalar($env) && ! is_bool($env) ? trim((string) $env) : self::definicje()[$klucz]['domyslna'];
+    }
+
+    /** Schemat, host i port — część adresu, która decyduje, kto dostanie sekret. */
+    private static function poczatekUrl(string $url): string
+    {
+        $c = parse_url(trim($url));
+        if (! is_array($c) || ! isset($c['host'])) {
+            return '';
+        }
+        $schemat = strtolower($c['scheme'] ?? '');
+
+        return $schemat . '://' . strtolower($c['host']) . ':' . ($c['port'] ?? ($schemat === 'https' ? 443 : 80));
+    }
+
+    /** Ślad audytowy zmiany opcji. Wartości sekretów nigdy nie trafiają do logu. */
+    private static function logujZmiane(string $klucz, ?string $wartosc): void
+    {
+        $sekret = str_starts_with(self::definicje()[$klucz]['typ'] ?? '', 'secret');
+        $opis   = match (true) {
+            $wartosc === null => '(usunieta z bazy)',
+            $sekret           => $wartosc === '' ? '(sekret wyczyszczony)' : '(sekret zmieniony)',
+            default           => $wartosc,
+        };
+        DziennikAudytu::zapisz('opcja zmieniona', ['klucz' => $klucz, 'wartosc' => $opis]);
     }
 
     /**

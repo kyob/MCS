@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\DziennikAudytu;
 use App\Libraries\IncydentSzczegoly;
 use App\Models\IncydentModel;
 
@@ -91,6 +92,8 @@ class Incydent extends BaseController
             return redirect()->to('/ip/' . rawurlencode($ip) . '/incydent/' . $id)
                 ->with('blad', 'Nie udało się ukryć incydentu.');
         }
+
+        DziennikAudytu::zapisz('incydent ukryty', ['id' => $id, 'ip' => $ip]);
 
         return redirect()->to('/ip/' . rawurlencode($ip))
             ->with('komunikat', "Ukryto incydent #{$id}.");
