@@ -24,8 +24,11 @@ Format wzorowany na [Keep a Changelog](https://keepachangelog.com/).
 ### Security
 - Produkcja zapisuje w logu nieudane i udane logowania oraz ślad audytowy (kto, IP, co): zmiany kont, opcji, prefiksów AS, stanu wtyczek i ukrycie incydentu. Próg logu w produkcji to teraz `notice` (6). Sekrety nie trafiają do logu.
 - Zmiana adresu API pomiarów albo GenieACS NBI w panelu wymaga ponownego podania tokenu lub hasła. Zapisany sekret nie trafi na nowy adres.
+- Karta IP: trafienia Tor/VPN są wstawiane jako tekst, nie HTML.
+- CI: akcje przypięte do SHA, token tylko do odczytu. Dependabot dla Composera i akcji.
 
 ### Changed
+- Adres panelu GenieACS dla linków do urządzeń jest teraz w `.env`: `mcs.genieacs.uiUrl`. Puste = numer urządzenia bez linku.
 - Opis i metadane `composer.json` dla projektu MCS.
 - Modal Klucz w panelu wtyczek nie pokazuje już pełnej wartości klucza. Puste pole = bez zmian, usunięcie przez checkbox.
 - RIPEstat: domyślny timeout HTTP 30 s (opcja `mcs.ripestat.httpTimeout` w WWW), limit czasu POST enrichmentu na `/ip/{ip}` 180 s.

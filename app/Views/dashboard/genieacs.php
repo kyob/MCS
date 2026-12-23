@@ -6,6 +6,10 @@ $trafienia = is_array($trafienia ?? null) ? $trafienia : [];
 $topModele = is_array($topModele ?? null) ? $topModele : [];
 $stan      = is_array($stan ?? null) ? $stan : [];
 $blad      = $blad ?? null;
+$uiUrl     = rtrim(trim((string) env('mcs.genieacs.uiUrl', '')), '/');
+if (preg_match('#^https?://#i', $uiUrl) !== 1) {
+    $uiUrl = '';
+}
 $fmtLiczba = static fn (int $n): string => number_format($n, 0, ',', "\u{00A0}");
 ?>
 
@@ -69,10 +73,12 @@ $fmtLiczba = static fn (int $n): string => number_format($n, 0, ',', "\u{00A0}")
                             <td>
                                 <?php if (! empty($t['external_ip'])): ?>
                                     <a class="font-monospace" href="<?= site_url('ip/' . rawurlencode((string) $t['external_ip'])) ?>"><?= esc((string) $t['external_ip']) ?></a>
-                                <?php else: ?>
+                                <?php elseif ($uiUrl !== '' && ! empty($t['device_id'])): ?>
                                     <a class="font-monospace small" target="_blank" rel="noopener noreferrer"
-                                       href="http://genieacs.alfa-system.net:3000/#!/devices/<?= rawurlencode((string) ($t['device_id'] ?? '')) ?>"
-                                       title="Otwórz urządzenie w GenieACS UI (brak IP — znajdź klienta po serialu w LMS)"><?= esc((string) ($t['device_id'] ?? '—')) ?></a>
+                                       href="<?= esc($uiUrl . '/#!/devices/' . rawurlencode((string) $t['device_id'])) ?>"
+                                       title="Otwórz urządzenie w GenieACS UI (brak IP — znajdź klienta po serialu w LMS)"><?= esc((string) $t['device_id']) ?></a>
+                                <?php else: ?>
+                                    <span class="font-monospace small"><?= esc((string) ($t['device_id'] ?? '—')) ?></span>
                                 <?php endif; ?>
                             </td>
                             <td><?= esc(trim(($t['producent'] ?? '') . ' ' . ($t['model'] ?? '')) ?: '—') ?></td>

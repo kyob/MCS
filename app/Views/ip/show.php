@@ -1247,10 +1247,13 @@ window.mcsPrzyciskZajety = function (btn, zajety) {
             if (!tr.length) {
                 te.textContent = '—';
             } else {
-                te.innerHTML = tr.map(function (t) {
-                    var cls = t.kategoria === 'tor' ? 'text-bg-danger' : 'text-bg-warning me-1';
-                    return '<span class="badge ' + cls + '">' + [t.kategoria, t.cidr].filter(Boolean).join(' · ') + '</span>';
-                }).join('');
+                // Dane z zewnętrznych list: tylko textContent, nigdy innerHTML.
+                te.replaceChildren.apply(te, tr.map(function (t) {
+                    var span = document.createElement('span');
+                    span.className = 'badge ' + (t.kategoria === 'tor' ? 'text-bg-danger' : 'text-bg-warning me-1');
+                    span.textContent = [t.kategoria, t.cidr].filter(Boolean).join(' · ');
+                    return span;
+                }));
             }
         }
         document.getElementById('tv-checked').textContent = tekst((dane.wynik || {}).checked_at);
