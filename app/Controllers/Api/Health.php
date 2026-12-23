@@ -3,6 +3,7 @@
 namespace App\Controllers\Api;
 
 use App\Controllers\BaseController;
+use App\Libraries\Wersja;
 use App\Libraries\ZdrowieWtyczek;
 use App\Models\PluginModel;
 
@@ -27,6 +28,6 @@ class Health extends BaseController
         return $this->response
             ->setStatusCode($wynik['status'] === 'OK' ? 200 : 503)
             ->setHeader('Cache-Control', 'no-store')
-            ->setJSON($wynik);
+            ->setJSON($wynik + ['wersja' => Wersja::biezaca()]);
     }
 }
