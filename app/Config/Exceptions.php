@@ -78,7 +78,8 @@ class Exceptions extends BaseConfig
      * The related `Config\Logger::$threshold` should be adjusted, if needed,
      * to capture logging the deprecations.
      */
-    public string $deprecationLogLevel = LogLevel::WARNING;
+    // W produkcji `info`, czyli poniżej progu logu: deprecations (ze śladem stosu) zalałyby log.
+    public string $deprecationLogLevel = (ENVIRONMENT === 'production') ? LogLevel::INFO : LogLevel::WARNING;
 
     /*
      * DEFINE THE HANDLERS USED

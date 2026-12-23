@@ -21,6 +21,10 @@ Format wzorowany na [Keep a Changelog](https://keepachangelog.com/).
 - Eksport CSV incydentów z bieżącymi filtrami (`/dashboard/incydenty/eksport.csv`, max 1000 wierszy).
 - `siec_skan`: opcja `mcs.siecSkan.cidry` przyjmuje słowo `AS` (wszystkie prefixy IPv4 własnego AS, maska /21–/32).
 
+### Security
+- Produkcja zapisuje w logu nieudane i udane logowania oraz ślad audytowy (kto, IP, co): zmiany kont, opcji, prefiksów AS, stanu wtyczek i ukrycie incydentu. Próg logu w produkcji to teraz `notice` (6). Sekrety nie trafiają do logu.
+- Zmiana adresu API pomiarów albo GenieACS NBI w panelu wymaga ponownego podania tokenu lub hasła. Zapisany sekret nie trafi na nowy adres.
+
 ### Changed
 - Opis i metadane `composer.json` dla projektu MCS.
 - Modal Klucz w panelu wtyczek nie pokazuje już pełnej wartości klucza. Puste pole = bez zmian, usunięcie przez checkbox.

@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\DziennikAudytu;
 use App\Libraries\LimitLogowania;
 use App\Models\UserModel;
 
@@ -39,7 +40,7 @@ class Auth extends BaseController
         $ip = (string) $this->request->getIPAddress();
 
         if (! (new LimitLogowania())->pozwol($ip, $email)) {
-            log_message('warning', 'MCS login odrzucony przez limit ip=' . $ip . ' email=' . self::doLogu($email));
+            log_message('warning', 'MCS login odrzucony przez limit ip=' . $ip . ' email=' . DziennikAudytu::czysc($email));
 
             return redirect()->to('/login')->with('blad', self::KOMUNIKAT_LIMIT);
         }
@@ -52,12 +53,12 @@ class Auth extends BaseController
 
         if ($user === null || ! $ok) {
             // Ślad audytowy brute-force: kto (email), skąd (ip), kiedy (timestamp logu). Bez hasła.
-            log_message('warning', 'MCS login nieudane ip=' . $ip . ' email=' . self::doLogu($email));
+            log_message('warning', 'MCS login nieudane ip=' . $ip . ' email=' . DziennikAudytu::czysc($email));
 
             return redirect()->to('/login')->with('blad', 'Nieprawidłowy e-mail lub hasło.');
         }
 
-        log_message('info', 'MCS login ok ip=' . $ip . ' email=' . self::doLogu($email));
+        log_message('notice', 'MCS login ok ip=' . $ip . ' email=' . DziennikAudytu::czysc($email));
 
         session()->regenerate(true);
         session()->set([
@@ -83,13 +84,5 @@ class Auth extends BaseController
         $sesja->destroy();
 
         return redirect()->to('/login');
-    }
-
-    /**
-     * Wartość do logu audytowego: bez znaków nowej linii (log injection).
-     */
-    private static function doLogu(string $wartosc): string
-    {
-        return preg_replace('/[\r\n]+/', ' ', $wartosc) ?? '';
     }
 }

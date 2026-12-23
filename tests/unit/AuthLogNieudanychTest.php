@@ -120,7 +120,21 @@ final class AuthLogNieudanychTest extends CIUnitTestCase
         $this->assertLogContains('warning', 'email=jest@example.net');
     }
 
-    public function testUdaneLogowanieLogujeInfo(): void
+    public function testEmailNieUruchamiaInterpolacjiLoggera(): void
+    {
+        $_SERVER['mcs.test.sekret'] = 'tajna-wartosc-z-env';
+        try {
+            $this->zaloguj('{env:mcs.test.sekret}{post_vars}', 'zlehaslo11');
+        } finally {
+            unset($_SERVER['mcs.test.sekret']);
+        }
+
+        $this->assertLogContains('warning', 'email=(env:mcs.test.sekret)(post_vars)');
+        $this->assertFalse(TestLogger::didLog('warning', 'tajna-wartosc-z-env', false));
+        $this->assertFalse(TestLogger::didLog('warning', 'zlehaslo11', false));
+    }
+
+    public function testUdaneLogowanieLogujeNotice(): void
     {
         model(UserModel::class)->insert([
             'email'         => 'jest@example.net',
@@ -132,11 +146,11 @@ final class AuthLogNieudanychTest extends CIUnitTestCase
         $this->zaloguj('jest@example.net', 'dobrehaslo1');
 
         $this->assertNotNull(session()->get('mcs_user_id'));
-        $this->assertLogContains('info', 'MCS login ok');
-        $this->assertLogContains('info', 'email=jest@example.net');
+        $this->assertLogContains('notice', 'MCS login ok');
+        $this->assertLogContains('notice', 'email=jest@example.net');
     }
 
-    public function testZmianaHaslaLogujeInfoBezHasla(): void
+    public function testZmianaHaslaLogujeNoticeBezHasla(): void
     {
         $serwis = new UzytkownicySerwis();
         $wynik  = $serwis->utworz('user@example.net', 'pierwsze-haslo', 'operator');
@@ -146,8 +160,8 @@ final class AuthLogNieudanychTest extends CIUnitTestCase
         $wynik = $serwis->ustawHaslo($id, 'drugie-haslo-123');
         $this->assertTrue($wynik['ok']);
 
-        $this->assertLogContains('info', 'MCS konto haslo zmienione');
-        $this->assertLogContains('info', 'email=user@example.net');
+        $this->assertLogContains('notice', 'MCS konto haslo zmienione');
+        $this->assertLogContains('notice', 'email=user@example.net');
         foreach ($this->logi() as $wpis) {
             $this->assertStringNotContainsString('drugie-haslo-123', $wpis['message']);
         }
@@ -159,17 +173,17 @@ final class AuthLogNieudanychTest extends CIUnitTestCase
         $id     = (int) $serwis->utworz('user2@example.net', 'pierwsze-haslo', 'operator')['id'];
 
         $this->assertTrue($serwis->zmienRole($id, 'admin')['ok']);
-        $this->assertLogContains('info', 'MCS konto rola zmieniona');
-        $this->assertLogContains('info', 'rola=admin');
+        $this->assertLogContains('notice', 'MCS konto rola zmieniona');
+        $this->assertLogContains('notice', 'rola=admin');
 
         $this->assertTrue($serwis->ustawAktywny($id, false)['ok']);
-        $this->assertLogContains('info', 'MCS konto aktywny zmienione');
-        $this->assertLogContains('info', 'aktywny=nie');
+        $this->assertLogContains('notice', 'MCS konto aktywny zmienione');
+        $this->assertLogContains('notice', 'aktywny=nie');
 
         $this->assertTrue($serwis->ustawAktywny($id, true)['ok']);
         $this->assertTrue($serwis->usun($id, 999)['ok']);
-        $this->assertLogContains('info', 'MCS konto usuniete');
-        $this->assertLogContains('info', 'przez_id=999');
+        $this->assertLogContains('notice', 'MCS konto usuniete');
+        $this->assertLogContains('notice', 'przez_id=999');
     }
 
     /**

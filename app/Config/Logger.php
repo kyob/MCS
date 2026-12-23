@@ -39,7 +39,8 @@ class Logger extends BaseConfig
      *
      * @var int|list<int>
      */
-    public $threshold = (ENVIRONMENT === 'production') ? 4 : 9;
+    // 6 (notice): nieudane logowania (`warning`) i ślad audytowy (`notice`) muszą trafić do logu w produkcji.
+    public $threshold = (ENVIRONMENT === 'production') ? 6 : 9;
 
     /**
      * --------------------------------------------------------------------------

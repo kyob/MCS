@@ -165,6 +165,8 @@ mcs.example.net {
 
 **Limit logowania.** Po 5 próbach na jeden e-mail albo 20 próbach z jednego IP w ciągu 10 minut panel odrzuca kolejne próby. Komunikat nie mówi, czy konto istnieje. Liczniki są w cache aplikacji (`writable/cache`). Odblokowanie ręczne: usuń pliki `writable/cache/throttler_mcslogin_*`.
 
+**Ślad audytowy.** Logowania i zmiany z panelu są w `writable/logs/log-RRRR-MM-DD.log` (kto, IP, co). Nie ustawiaj `logger.threshold` poniżej 6 w `.env`, bo te wpisy znikną.
+
 **Skaner DNSBL z WWW.** Jeden skan ma limit IP (`mcs.dnsbl.skanerMaksIpWww`, domyślnie 4096) i jest dzienny limit skanów (`mcs.dnsbl.skanerLimitDobaWww`, domyślnie 20 na 24 h). Naraz działa jeden skan. Zmienisz to w `/admin/ustawienia/opcje`.
 
 ## Dane zewnętrzne i atrybucja

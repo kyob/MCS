@@ -3,6 +3,7 @@
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
+use App\Libraries\DziennikAudytu;
 use App\Libraries\OpcjeMcs;
 use App\Libraries\PluginOpisPolaczenia;
 use App\Libraries\PluginRegistry;
@@ -156,6 +157,12 @@ class Pluginy extends BaseController
                 'Nie udało się zapisać stanów dla źródła: ' . $zrodlo,
             );
         }
+
+        DziennikAudytu::zapisz('wtyczka stan zmieniony', [
+            'zrodlo'            => $zrodlo,
+            'import_wstrzymany' => $importWstrzymany,
+            'ukryty_w_ui'       => $ukrytyWUi,
+        ]);
 
         return redirect()->to('/admin/pluginy')->with(
             'komunikat',

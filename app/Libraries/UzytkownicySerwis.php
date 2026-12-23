@@ -236,12 +236,11 @@ class UzytkownicySerwis
      */
     private function loguj(string $akcja, array $user, string $dodatek = ''): void
     {
-        $email = preg_replace('/[\r\n]+/', ' ', (string) ($user['email'] ?? '')) ?? '';
-        $id    = (string) ($user['id'] ?? '');
-        $msg   = 'MCS ' . $akcja . ' id=' . $id . ' email=' . $email;
+        $dane = ['id' => (string) ($user['id'] ?? ''), 'email' => (string) ($user['email'] ?? '')];
         if ($dodatek !== '') {
-            $msg .= ' ' . preg_replace('/[\r\n]+/', ' ', $dodatek);
+            [$klucz, $wartosc] = array_pad(explode('=', $dodatek, 2), 2, '');
+            $dane[$klucz]      = $wartosc;
         }
-        log_message('info', $msg);
+        DziennikAudytu::zapisz($akcja, $dane);
     }
 }
