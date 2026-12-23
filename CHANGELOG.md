@@ -28,6 +28,7 @@ Format wzorowany na [Keep a Changelog](https://keepachangelog.com/).
 - CI: akcje przypięte do SHA, token tylko do odczytu. Dependabot dla Composera i akcji.
 
 ### Changed
+- Wymagane PHP 8.4 lub nowsze. PHP 8.2 traci wsparcie bezpieczeństwa 2026-12-31. Przed aktualizacją MCS podnieś PHP na serwerze.
 - Adres panelu GenieACS dla linków do urządzeń jest teraz w `.env`: `mcs.genieacs.uiUrl`. Puste = numer urządzenia bez linku.
 - Opis i metadane `composer.json` dla projektu MCS.
 - Modal Klucz w panelu wtyczek nie pokazuje już pełnej wartości klucza. Puste pole = bez zmian, usunięcie przez checkbox.
