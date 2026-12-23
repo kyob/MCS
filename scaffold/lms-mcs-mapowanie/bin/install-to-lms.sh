@@ -2,8 +2,7 @@
 # Instaluje scaffold LMSMcsMapowaniePlugin do drzewa LMS+.
 # Domyślnie: dry-run. Nie kopiuje sekretów / nie rusza lms.ini.
 #
-# TEST mapowania: uruchamiaj na LMS 192.0.2.60 (DEV/TEST).
-# PROD LMS 192.0.2.50 — tylko gdy użytkownik wyraźnie zleci (nie mylić z badge).
+# Uruchamiaj na hoście LMS. Jeśli masz testowy LMS, zacznij od niego.
 set -euo pipefail
 
 SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,10 +19,10 @@ Użycie: install-to-lms.sh [--lms-root DIR] [--yes] [--force]
   --yes            Wykonaj kopiowanie
   --force          Nadpisz istniejący plugins/LMSMcsMapowaniePlugin
 
-TEST mapowania: host 192.0.2.60. Przykład na hoście TEST:
+Przykład (na hoście LMS):
   ./bin/install-to-lms.sh --lms-root /var/www/html/lmsplus --yes
 
-PROD (192.0.2.50): NIE instalować, dopóki użytkownik tego nie zleci.
+Jeśli masz testowy LMS, zacznij od niego.
 Skrypt kopiuje TYLKO pliki pluginu. Config [mcs] map_token dopisz ręcznie na tym LMS.
 API działa standalone (api.php) — wpis w phpui.plugins NIE jest wymagany.
 EOF
@@ -49,7 +48,7 @@ echo
 
 if [[ ! -d "$LMS_ROOT" ]]; then
   echo "BŁĄD: brak katalogu LMS: $LMS_ROOT" >&2
-  echo "Uruchom ten skrypt na hoście LMS (TEST: 192.0.2.60)." >&2
+  echo "Uruchom ten skrypt na hoście LMS." >&2
   exit 1
 fi
 
@@ -99,7 +98,7 @@ install -m 0644 "$SRC_DIR/README.md" "$DEST/README.md"
 echo "OK: zainstalowano w $DEST"
 echo "NIE zapisano tokenu. Dopisz [mcs] map_token w /etc/lms/lms.ini."
 echo "Uwaga Apache: plugins/.htaccess ma „Require all denied” — działa tylko gdy"
-echo "  AllowOverride None (jak na TEST .60). Przy AllowOverride All api.php dostanie 403."
+echo "  AllowOverride None. Przy AllowOverride All api.php dostanie 403."
 echo "Weryfikacja składni:"
 php -l "$DEST/LMSMcsMapowaniePlugin.php"
 php -l "$DEST/api.php"
