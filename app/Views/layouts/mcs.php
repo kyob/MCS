@@ -234,7 +234,7 @@ $pasekZdrowia = ! empty($email)
 
 <footer class="border-top bg-body py-3 mt-auto">
     <div class="container small text-body-secondary">
-        MCS · Moja Czysta Sieć · © <?= date('Y') ?>
+        MCS · Moja Czysta Sieć · © <?= date('Y') ?> · wersja <?= esc(\App\Libraries\Wersja::biezaca()) ?>
     </div>
 </footer>
 

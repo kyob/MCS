@@ -99,7 +99,13 @@ composer install
 php spark migrate
 ```
 
-`php spark mcs:seed-pluginy` uruchom dodatkowo, gdy CHANGELOG dorzuca nowe wtyczki źródeł.
+`php spark mcs:seed-pluginy` uruchom dodatkowo, gdy wydanie dodaje nowe wtyczki źródeł.
+
+## Wersje
+
+Numer wydania to `RRRR.MM.N`, np. `2026.12.1`: rok, miesiąc i kolejne wydanie w miesiącu. Lista zmian jest w [Releases](https://github.com/kyob/MCS/releases). Wersję instalacji pokazuje stopka panelu i pole `wersja` w `/api/health`. `2026.12.1+6ea2d3e` oznacza commit nowszy niż to wydanie.
+
+Nowe wydanie: `scripts/wydanie.sh` pokazuje podgląd, `scripts/wydanie.sh --yes` tworzy tag i wydanie. Lista zmian powstaje z tytułów scalonych PR, a sekcję wybiera etykieta PR: `uwaga`, `bezpieczenstwo`, `nowe`, `poprawka`. Etykieta `pomin` ukrywa PR. PR bez etykiety trafia do „Zmiany”.
 
 ## Testy
 

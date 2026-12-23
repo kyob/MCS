@@ -1,0 +1,24 @@
+# Lista zmian w wydaniu powstaje z tytułów i etykiet scalonych PR.
+changelog:
+  exclude:
+    labels:
+      - pomin
+  categories:
+    - title: Przed aktualizacją
+      labels:
+        - uwaga
+    - title: Bezpieczeństwo
+      labels:
+        - bezpieczenstwo
+    - title: Nowe
+      labels:
+        - nowe
+    - title: Poprawki
+      labels:
+        - poprawka
+    - title: Zależności
+      labels:
+        - dependencies
+    - title: Zmiany
+      labels:
+        - "*"
