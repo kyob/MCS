@@ -18,6 +18,7 @@ class Serwis
     private const MIN_ODSTEP_S = 3600;
     private const INTERWAL_S  = 12 * 3600;
     private const MAX_BACKOFF_S = 86400;
+    private const PACZKA = 500;
 
     private BaseConnection $db;
     private Klient $klient;
@@ -78,15 +79,7 @@ class Serwis
                         'import_at' => $start,
                     ];
                 }
-                \App\Libraries\ZapisBatch::upsert(
-                    $this->db,
-                    'mcs_torvpn_wpisy',
-                    $batch,
-                    '(zrodlo, cidr, ip)',
-                    ['kategoria = EXCLUDED.kategoria', 'nazwa = EXCLUDED.nazwa', 'import_at = EXCLUDED.import_at'],
-                );
-                // stare wpisy tego źródła sprzed bieżącego importu — usuwamy
-                $this->db->table('mcs_torvpn_wpisy')->where('zrodlo', $z)->where('import_at <', $start)->delete();
+                $this->podmienWpisy($z, $batch, $start);
                 $wpisy   += count($batch);
                 $zrodlaOk++;
             }
@@ -116,6 +109,41 @@ class Serwis
             $this->historia($teraz, 'blad', null, null, $bladUi);
 
             return ['status' => 'blad', 'msg' => $bladUi . ' — wynik bez zmian, ponowna próba po ' . gmdate('Y-m-d H:i', $po) . ' UTC'];
+        }
+    }
+
+    /**
+     * Zapis paczkami (compileBinds w CI4 rośnie kwadratowo z liczbą parametrów).
+     * Transakcja: błąd w dowolnej paczce nie zostawia połowy importu.
+     *
+     * @param list<array<string, mixed>> $wiersze
+     */
+    private function podmienWpisy(string $zrodlo, array $wiersze, string $start): void
+    {
+        $this->db->transException(true)->transStart();
+
+        try {
+            foreach (array_chunk($wiersze, self::PACZKA) as $paczka) {
+                \App\Libraries\ZapisBatch::upsert(
+                    $this->db,
+                    'mcs_torvpn_wpisy',
+                    $paczka,
+                    '(zrodlo, cidr, ip)',
+                    ['kategoria = EXCLUDED.kategoria', 'nazwa = EXCLUDED.nazwa', 'import_at = EXCLUDED.import_at'],
+                );
+            }
+            // stare wpisy tego źródła sprzed bieżącego importu — usuwamy po zapisie całości
+            $this->db->table('mcs_torvpn_wpisy')->where('zrodlo', $zrodlo)->where('import_at <', $start)->delete();
+
+            if ($this->db->transComplete() === false) {
+                throw new \RuntimeException('torvpn: transakcja zapisu wpisów nieudana');
+            }
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            // inaczej tryb strict cofałby kolejne transakcje w tym procesie (mcs:pobierz all)
+            $this->db->resetTransStatus();
+
+            throw $e;
         }
     }
 
