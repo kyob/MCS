@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Libraries\Enrichment\SpeedtestSerwis;
-use App\Libraries\Siec\CidrMatcher;
 use CodeIgniter\Model;
 
 /**
@@ -15,6 +14,8 @@ use CodeIgniter\Model;
  */
 class EnrichmentSpeedtestModel extends Model
 {
+    use FiltrCidrSql;
+
     protected $table            = 'mcs_enrichment_speedtest';
     protected $primaryKey       = 'test_id';
     protected $useAutoIncrement = false;
@@ -35,13 +36,6 @@ class EnrichmentSpeedtestModel extends Model
         'created_at',
     ];
 
-    /** Regex IPv4 — strażnik przed cast ::inet (PostgreSQL rzuca błąd na wartościach nie-IP). */
-    private const REGEX_IPV4 = '^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$';
-
-    /** Regex IPv6 (także forma skompresowana z jednym „::”). */
-    private const REGEX_IPV6 = '^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$';
-
-    private bool $udfCidrZarejestrowany    = false;
     private bool $udfCidrZIpZarejestrowany = false;
 
     /**
@@ -450,29 +444,12 @@ class EnrichmentSpeedtestModel extends Model
             $where[]  = 'zaobserwowano_at >= ?';
             $params[] = $odIso;
         }
-        if ($grupyCidr !== null) {
-            $grupy = [];
-            foreach ($grupyCidr as $grupa) {
-                $cidry = [];
-                foreach ((array) $grupa as $c) {
-                    if (is_string($c) && trim($c) !== '') {
-                        $cidry[] = trim($c);
-                    }
-                }
-                if ($cidry === []) {
-                    // pusta grupa (np. AS wyłączone przy tylko_as) — nic nie pasuje
-                    $grupy[] = '1 = 0';
-                    continue;
-                }
-                $or = [];
-                foreach ($cidry as $c) {
-                    $or[] = $this->sqlIpWCidr('ip', $c);
-                }
-                $grupy[] = '(' . implode(' OR ', $or) . ')';
-            }
-            if ($grupy !== []) {
-                $where[] = '(' . implode(' AND ', $grupy) . ')';
-            }
+        if ($grupyCidr !== null && $grupyCidr !== []) {
+            $grupy = $this->oczyscGrupyCidr(array_map(static fn ($g): array => (array) $g, $grupyCidr));
+            // pusta grupa (np. AS wyłączone przy tylko_as) — nic nie pasuje
+            $where[] = count($grupy) < count($grupyCidr)
+                ? '1 = 0'
+                : $this->sqlAdresWGrupachCidr('ip', $grupy, $this->table, 'ip');
         }
         $cidrContains = trim($cidrContains);
         if ($cidrContains !== '') {
@@ -503,23 +480,6 @@ class EnrichmentSpeedtestModel extends Model
     }
 
     /**
-     * Wyrażenie SQL „adres z kolumny należy do CIDR” (jak IncydentModel::sqlIpWCidr).
-     * PostgreSQL: natywne operatory inet/cidr; SQLite (testy): UDF z logiką CidrMatcher.
-     */
-    private function sqlIpWCidr(string $kolumna, string $cidr): string
-    {
-        $esc = $this->db->escape($cidr);
-        if ($this->db->getPlatform() === 'Postgre') {
-            // Strażnik regex: cast ::inet na śmieciach kończy się błędem PG; CidrMatcher takie IP odrzucał.
-            return "CASE WHEN {$kolumna} ~ '" . self::REGEX_IPV4 . "' OR {$kolumna} ~ '" . self::REGEX_IPV6 . "'"
-                . " THEN {$kolumna}::inet <<= {$esc}::cidr ELSE FALSE END";
-        }
-        $this->zarejestrujUdfCidr();
-
-        return "mcs_ip_w_cidr({$kolumna}, {$esc})";
-    }
-
-    /**
      * Wyrażenie SQL dnia z kolumny timestamp (jak ObserwacjaModel::sqlDzien).
      */
     private function sqlDzien(string $kolumna): string
@@ -529,26 +489,6 @@ class EnrichmentSpeedtestModel extends Model
         }
 
         return "substr(CAST({$kolumna} AS TEXT), 1, 10)";
-    }
-
-    /**
-     * SQLite (tylko testy jednostkowe) nie zna operatorów inet — rejestrujemy UDF z logiką CidrMatcher.
-     */
-    private function zarejestrujUdfCidr(): void
-    {
-        if ($this->udfCidrZarejestrowany || $this->db->getPlatform() !== 'SQLite3') {
-            return;
-        }
-        $conn = $this->db->connID;
-        if ($conn instanceof \SQLite3) {
-            $matcher = new CidrMatcher();
-            $conn->createFunction(
-                'mcs_ip_w_cidr',
-                static fn ($ip, $cidr): bool => is_string($ip) && is_string($cidr) && $matcher->ipWCidr($ip, $cidr),
-                2,
-            );
-        }
-        $this->udfCidrZarejestrowany = true;
     }
 
     /**
