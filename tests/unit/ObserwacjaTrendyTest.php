@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\IncydentModel;
 use App\Models\ObserwacjaModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
@@ -221,5 +222,43 @@ final class ObserwacjaTrendyTest extends CIUnitTestCase
         $this->assertSame(1, $dzienDzis['incydenty']);
         $this->assertSame(1, $dzienDzis['nowe']);
         $this->assertSame(0, $dzienDzis['powtarzajace']);
+    }
+
+    public function testFiltrCidrGrupyAndOrISmieciWPodmiocie(): void
+    {
+        $dzis = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d');
+        $adresy = ['198.51.100.30', '198.51.100.200', '203.0.113.5', '2001:db8::1', 'śmieć', '999.1.1.1', ''];
+        foreach ($adresy as $n => $adres) {
+            $this->db->table('mcs_incydenty')->insert([
+                'zrodlo'            => 'shadowserver',
+                'klucz_dedupu'      => 'cidr-' . $n,
+                'podmiot_typ'       => 'ip',
+                'podmiot'           => $adres,
+                'pierwsze_widziane' => $dzis . ' 00:00:00',
+                'ostatnio_widziane' => $dzis . ' 00:00:00',
+                'waga'              => 'high',
+                'kategoria'         => 'malware',
+                'tytul'             => 'CIDR',
+                'ukryty_w_ui'       => 0,
+            ]);
+            $this->db->table('mcs_obserwacje')->insert([
+                'incydent_id'      => (int) $this->db->insertID(),
+                'zaobserwowano_at' => $dzis . ' 00:00:00',
+            ]);
+        }
+        $as     = ['198.51.100.0/24', '2001:db8::/32'];
+        $trendy = static fn (?array $grupy): int => model(ObserwacjaModel::class)
+            ->trendyDzienne(7, null, null, null, null, $grupy)['suma_incydentow'];
+        $kpi = static fn (?array $grupy): int => model(IncydentModel::class)
+            ->kpiPrzegladu(7, null, null, $grupy)['liczba_ip'];
+        $ostatnie = static fn (?array $grupy): int => count(model(IncydentModel::class)
+            ->ostatnieIncydenty(7, null, null, null, 40, null, null, null, $grupy));
+
+        foreach ([$trendy, $kpi, $ostatnie] as $licz) {
+            $this->assertSame(3, $licz([$as]));
+            $this->assertSame(3, $licz([[], $as]));
+            $this->assertSame(1, $licz([$as, ['198.51.100.0/25', '203.0.113.0/24']]));
+            $this->assertSame(0, $licz([$as, ['203.0.113.0/24']]));
+        }
     }
 }

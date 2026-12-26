@@ -2,11 +2,12 @@
 
 namespace App\Models;
 
-use App\Libraries\Siec\CidrMatcher;
 use CodeIgniter\Model;
 
 class ObserwacjaModel extends Model
 {
+    use FiltrCidrSql;
+
     protected $table            = 'mcs_obserwacje';
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
@@ -61,7 +62,7 @@ class ObserwacjaModel extends Model
      *
      * „Nowe” = dzień pierwszego widzenia; „powtarzające” = aktywne, znane wcześniej.
      *
-     * Agregacja w SQL: GROUP BY dzień (date_trunc) z COUNT(DISTINCT incydent_id) i FILTER —
+     * Agregacja w SQL w jednym przebiegu (CTE + UNION ALL, działa też w SQLite) —
      * bez pobierania wierszy obserwacji do PHP (issue #441).
      *
      * @param list<list<string>>|null $grupyCidr  Grupy CIDR — AND między grupami, OR w grupie (filtr AS/CIDR jako warunek SQL).
@@ -96,72 +97,53 @@ class ObserwacjaModel extends Model
         $dzienObs      = $this->sqlDzien('o.zaobserwowano_at');
         $dzienPierwsze = $this->sqlDzien('i.pierwsze_widziane');
 
-        // Per dzień: unikalne incydenty aktywne + „nowe” (pierwsze_widziane w tym samym dniu).
-        $poDniu = [];
-        $wiersze = $this->builderTrendyBaza($od, $zrodlo, $ip, $kategoria, $port, $grupyCidr)
+        // Jeden przebieg po obserwacjach: wiersz na (incydent, dzień). Źródło i „nowy” wynikają z tej pary.
+        $baza = $this->builderTrendyBaza($od, $zrodlo, $ip, $kategoria, $port, $grupyCidr)
             ->select(
-                "{$dzienObs} AS dzien, COUNT(DISTINCT o.incydent_id) AS incydenty, "
-                . "COUNT(DISTINCT o.incydent_id) FILTER (WHERE {$dzienPierwsze} = {$dzienObs}) AS nowe",
+                "o.incydent_id AS id, {$dzienObs} AS dzien, i.zrodlo AS zrodlo, "
+                . "CASE WHEN {$dzienPierwsze} = {$dzienObs} THEN 1 ELSE 0 END AS nowy",
                 false,
             )
-            ->groupBy('1', false)
-            ->get()
-            ->getResultArray();
-        if (is_array($wiersze)) {
-            foreach ($wiersze as $w) {
-                $dzien = substr((string) ($w['dzien'] ?? ''), 0, 10);
-                if ($dzien === '') {
-                    continue;
-                }
-                $poDniu[$dzien] = [
-                    'incydenty' => (int) ($w['incydenty'] ?? 0),
-                    'nowe'      => (int) ($w['nowe'] ?? 0),
-                    'zrodla'    => [],
-                ];
+            ->groupBy('1, 2, 3, 4', false)
+            ->getCompiledSelect();
+
+        // Wiersze: z = dzień i źródło, d = dzień, s = źródło w oknie, n = łącznie.
+        // Gałąź z typowanymi kolumnami musi być pierwsza (PostgreSQL ustala typy UNION parami).
+        $wiersze = $this->db->query(
+            "WITH t AS MATERIALIZED ({$baza}),
+            u AS (SELECT id, zrodlo FROM t GROUP BY id, zrodlo)
+            SELECT 'z' AS typ, dzien, zrodlo, COUNT(*) AS liczba, 0 AS nowe FROM t GROUP BY dzien, zrodlo
+            UNION ALL SELECT 'd', dzien, NULL, COUNT(*), SUM(nowy) FROM t GROUP BY dzien
+            UNION ALL SELECT 's', NULL, zrodlo, COUNT(*), 0 FROM u GROUP BY zrodlo
+            UNION ALL SELECT 'n', NULL, NULL, COUNT(*), 0 FROM u",
+        )->getResultArray();
+
+        $poDniu         = [];
+        $zrodlaSuma     = [];
+        $sumaIncydentow = 0;
+        foreach ($wiersze as $w) {
+            $dzien  = substr((string) ($w['dzien'] ?? ''), 0, 10);
+            $z      = trim((string) ($w['zrodlo'] ?? ''));
+            $liczba = (int) ($w['liczba'] ?? 0);
+            switch ($w['typ']) {
+                case 'd':
+                    $poDniu[$dzien]['incydenty'] = $liczba;
+                    $poDniu[$dzien]['nowe']      = (int) ($w['nowe'] ?? 0);
+                    break;
+                case 'z':
+                    if ($z !== '') {
+                        $poDniu[$dzien]['zrodla'][$z] = $liczba;
+                    }
+                    break;
+                case 's':
+                    if ($z !== '') {
+                        $zrodlaSuma[$z] = $liczba;
+                    }
+                    break;
+                default:
+                    $sumaIncydentow = $liczba;
             }
         }
-
-        // Per dzień i źródło: unikalne incydenty.
-        $wiersze = $this->builderTrendyBaza($od, $zrodlo, $ip, $kategoria, $port, $grupyCidr)
-            ->select("{$dzienObs} AS dzien, i.zrodlo, COUNT(DISTINCT o.incydent_id) AS liczba", false)
-            ->where('i.zrodlo !=', '')
-            ->groupBy('1, 2', false)
-            ->get()
-            ->getResultArray();
-        if (is_array($wiersze)) {
-            foreach ($wiersze as $w) {
-                $dzien = substr((string) ($w['dzien'] ?? ''), 0, 10);
-                $z     = trim((string) ($w['zrodlo'] ?? ''));
-                if ($dzien === '' || $z === '') {
-                    continue;
-                }
-                $poDniu[$dzien]['zrodla'][$z] = (int) ($w['liczba'] ?? 0);
-            }
-        }
-
-        // Suma per źródło w całym oknie (unikalne incydenty).
-        $zrodlaSuma = [];
-        $wiersze    = $this->builderTrendyBaza($od, $zrodlo, $ip, $kategoria, $port, $grupyCidr)
-            ->select('i.zrodlo, COUNT(DISTINCT o.incydent_id) AS liczba', false)
-            ->where('i.zrodlo !=', '')
-            ->groupBy('i.zrodlo')
-            ->get()
-            ->getResultArray();
-        if (is_array($wiersze)) {
-            foreach ($wiersze as $w) {
-                $z = trim((string) ($w['zrodlo'] ?? ''));
-                if ($z !== '') {
-                    $zrodlaSuma[$z] = (int) ($w['liczba'] ?? 0);
-                }
-            }
-        }
-
-        // Łącznie unikalnych incydentów w oknie.
-        $wiersz = $this->builderTrendyBaza($od, $zrodlo, $ip, $kategoria, $port, $grupyCidr)
-            ->select('COUNT(DISTINCT o.incydent_id) AS n', false)
-            ->get()
-            ->getRowArray();
-        $sumaIncydentow = is_array($wiersz) ? (int) ($wiersz['n'] ?? 0) : 0;
 
         // Wypełnij ciągłe okno (UTC), także dni bez obserwacji — bez pustego „vanity chart”.
         $dzisiaj = new \DateTimeImmutable('today', new \DateTimeZone('UTC'));
@@ -169,7 +151,7 @@ class ObserwacjaModel extends Model
         $maxInc  = 0;
         for ($i = $oknoDni - 1; $i >= 0; $i--) {
             $dzien = $dzisiaj->modify("-{$i} days")->format('Y-m-d');
-            $raw   = $poDniu[$dzien] ?? ['incydenty' => 0, 'nowe' => 0, 'zrodla' => []];
+            $raw   = ($poDniu[$dzien] ?? []) + ['incydenty' => 0, 'nowe' => 0, 'zrodla' => []];
             $incN  = $raw['incydenty'];
             $noweN = $raw['nowe'];
             $powtN = max(0, $incN - $noweN);
@@ -185,6 +167,7 @@ class ObserwacjaModel extends Model
             ];
         }
 
+        ksort($zrodlaSuma); // remisy alfabetycznie, niezależnie od kolejności wierszy z bazy
         arsort($zrodlaSuma, SORT_NUMERIC);
 
         return [
@@ -235,7 +218,10 @@ class ObserwacjaModel extends Model
         if ($port !== null && $port > 0) {
             $builder->where('i.port', $port);
         }
-        $this->dolaczFiltrCidrSql($builder, 'i.podmiot', $grupyCidr);
+        $grupy = $this->oczyscGrupyCidr($grupyCidr);
+        if ($grupy !== []) {
+            $builder->where($this->sqlAdresWGrupachCidr('i.podmiot', $grupy, 'mcs_incydenty', 'podmiot', "podmiot_typ = 'ip'"), null, false);
+        }
 
         return $builder;
     }
@@ -251,82 +237,5 @@ class ObserwacjaModel extends Model
         }
 
         return "substr(CAST({$kolumna} AS TEXT), 1, 10)";
-    }
-
-    /** Regex IPv4 — strażnik przed cast ::inet (PostgreSQL rzuca błąd na wartościach nie-IP). */
-    private const REGEX_IPV4 = '^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$';
-
-    /** Regex IPv6 (także forma skompresowana z jednym „::”). */
-    private const REGEX_IPV6 = '^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$';
-
-    private bool $udfCidrZarejestrowany = false;
-
-    /**
-     * Filtr AS/CIDR jako warunek SQL (ip <<= cidr), nie callable per wiersz (issue #440/#441).
-     *
-     * @param object                  $builder Query Builder
-     * @param list<list<string>>|null $grupyCidr  AND między grupami, OR w grupie.
-     */
-    private function dolaczFiltrCidrSql($builder, string $kolumna, ?array $grupyCidr): void
-    {
-        if ($grupyCidr === null || $grupyCidr === []) {
-            return;
-        }
-        foreach ($grupyCidr as $grupa) {
-            if (! is_array($grupa)) {
-                continue;
-            }
-            $cidry = [];
-            foreach ($grupa as $cidr) {
-                if (is_string($cidr) && trim($cidr) !== '') {
-                    $cidry[] = trim($cidr);
-                }
-            }
-            if ($cidry === []) {
-                continue;
-            }
-            $builder->groupStart();
-            foreach ($cidry as $cidr) {
-                $builder->orWhere($this->sqlIpWCidr($kolumna, $cidr), null, false);
-            }
-            $builder->groupEnd();
-        }
-    }
-
-    /**
-     * Wyrażenie SQL „adres z kolumny należy do CIDR”.
-     * PostgreSQL: natywne operatory inet/cidr; SQLite (testy): UDF z logiką CidrMatcher.
-     */
-    private function sqlIpWCidr(string $kolumna, string $cidr): string
-    {
-        $esc = $this->db->escape($cidr);
-        if ($this->db->getPlatform() === 'Postgre') {
-            // Strażnik regex: cast ::inet na śmieciach kończy się błędem PG; CidrMatcher takie IP odrzucał.
-            return "CASE WHEN {$kolumna} ~ '" . self::REGEX_IPV4 . "' OR {$kolumna} ~ '" . self::REGEX_IPV6 . "'"
-                . " THEN {$kolumna}::inet <<= {$esc}::cidr ELSE FALSE END";
-        }
-        $this->zarejestrujUdfCidr();
-
-        return "mcs_ip_w_cidr({$kolumna}, {$esc})";
-    }
-
-    /**
-     * SQLite (tylko testy jednostkowe) nie zna operatorów inet — rejestrujemy UDF z logiką CidrMatcher.
-     */
-    private function zarejestrujUdfCidr(): void
-    {
-        if ($this->udfCidrZarejestrowany || $this->db->getPlatform() !== 'SQLite3') {
-            return;
-        }
-        $conn = $this->db->connID;
-        if ($conn instanceof \SQLite3) {
-            $matcher = new CidrMatcher();
-            $conn->createFunction(
-                'mcs_ip_w_cidr',
-                static fn ($ip, $cidr): bool => is_string($ip) && is_string($cidr) && $matcher->ipWCidr($ip, $cidr),
-                2,
-            );
-        }
-        $this->udfCidrZarejestrowany = true;
     }
 }

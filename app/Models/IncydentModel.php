@@ -3,11 +3,12 @@
 namespace App\Models;
 
 use App\Libraries\Badge\AgregatBadge;
-use App\Libraries\Siec\CidrMatcher;
 use CodeIgniter\Model;
 
 class IncydentModel extends Model
 {
+    use FiltrCidrSql;
+
     protected $table            = 'mcs_incydenty';
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
@@ -371,7 +372,8 @@ class IncydentModel extends Model
             if ($paczka === []) {
                 continue;
             }
-            $detale = $this->builderWidocznychWOknie($oknoDni, $zrodlo, $ip, $minWaga, $kategoria, $port, $grupyCidr)
+            // Bez filtra CIDR: adresy z rankingu już go przeszły.
+            $detale = $this->builderWidocznychWOknie($oknoDni, $zrodlo, $ip, $minWaga, $kategoria, $port)
                 ->select('i.podmiot, i.zrodlo, i.kategoria, COUNT(*) AS liczba', false)
                 ->where('i.podmiot !=', '')
                 ->whereIn('i.podmiot', $paczka)
@@ -460,7 +462,7 @@ class IncydentModel extends Model
             $builder->where('i.port', $port);
         }
         $this->dolaczFiltrMinWagi($builder, $minWaga);
-        $this->dolaczFiltrCidrSql($builder, 'i.podmiot', $grupyCidr);
+        $this->dolaczFiltrCidrSql($builder, 'i.podmiot', $grupyCidr, true);
 
         $builder->orderBy('i.ostatnio_widziane', 'DESC');
         $builder->orderBy(
@@ -587,81 +589,22 @@ class IncydentModel extends Model
             ->format('Y-m-d H:i:s');
     }
 
-    /** Regex IPv4 — strażnik przed cast ::inet (PostgreSQL rzuca błąd na wartościach nie-IP). */
-    private const REGEX_IPV4 = '^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$';
-
-    /** Regex IPv6 (także forma skompresowana z jednym „::”). */
-    private const REGEX_IPV6 = '^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$';
-
-    private bool $udfCidrZarejestrowany = false;
-
     /**
-     * Filtr AS/CIDR jako warunek SQL (ip <<= cidr), nie callable per wiersz (issue #440).
+     * Filtr AS/CIDR jako warunek SQL (issue #440).
      *
-     * @param object                  $builder Query Builder
+     * @param object                  $builder Query Builder na widocznych incydentach IP (alias i)
      * @param list<list<string>>|null $grupyCidr  AND między grupami, OR w grupie (semantyka jak filtrAkceptujIp: AS + CIDR).
+     * @param bool                    $perWiersz  true dla zapytań z LIMIT, które czytają mało wierszy
      */
-    protected function dolaczFiltrCidrSql($builder, string $kolumna, ?array $grupyCidr): void
+    protected function dolaczFiltrCidrSql($builder, string $kolumna, ?array $grupyCidr, bool $perWiersz = false): void
     {
-        if ($grupyCidr === null || $grupyCidr === []) {
+        $grupy = $this->oczyscGrupyCidr($grupyCidr);
+        if ($grupy === []) {
             return;
         }
-        foreach ($grupyCidr as $grupa) {
-            if (! is_array($grupa)) {
-                continue;
-            }
-            $cidry = [];
-            foreach ($grupa as $cidr) {
-                if (is_string($cidr) && trim($cidr) !== '') {
-                    $cidry[] = trim($cidr);
-                }
-            }
-            if ($cidry === []) {
-                continue;
-            }
-            $builder->groupStart();
-            foreach ($cidry as $cidr) {
-                $builder->orWhere($this->sqlIpWCidr($kolumna, $cidr), null, false);
-            }
-            $builder->groupEnd();
-        }
-    }
-
-    /**
-     * Wyrażenie SQL „adres z kolumny należy do CIDR”.
-     * PostgreSQL: natywne operatory inet/cidr; SQLite (testy): UDF z logiką CidrMatcher.
-     */
-    private function sqlIpWCidr(string $kolumna, string $cidr): string
-    {
-        $esc = $this->db->escape($cidr);
-        if ($this->db->getPlatform() === 'Postgre') {
-            // Strażnik regex: cast ::inet na śmieciach kończy się błędem PG; CidrMatcher takie IP odrzucał.
-            return "CASE WHEN {$kolumna} ~ '" . self::REGEX_IPV4 . "' OR {$kolumna} ~ '" . self::REGEX_IPV6 . "'"
-                . " THEN {$kolumna}::inet <<= {$esc}::cidr ELSE FALSE END";
-        }
-        $this->zarejestrujUdfCidr();
-
-        return "mcs_ip_w_cidr({$kolumna}, {$esc})";
-    }
-
-    /**
-     * SQLite (tylko testy jednostkowe) nie zna operatorów inet — rejestrujemy UDF z logiką CidrMatcher.
-     */
-    private function zarejestrujUdfCidr(): void
-    {
-        if ($this->udfCidrZarejestrowany || $this->db->getPlatform() !== 'SQLite3') {
-            return;
-        }
-        $conn = $this->db->connID;
-        if ($conn instanceof \SQLite3) {
-            $matcher = new CidrMatcher();
-            $conn->createFunction(
-                'mcs_ip_w_cidr',
-                static fn ($ip, $cidr): bool => is_string($ip) && is_string($cidr) && $matcher->ipWCidr($ip, $cidr),
-                2,
-            );
-        }
-        $this->udfCidrZarejestrowany = true;
+        $builder->where($perWiersz
+            ? $this->sqlWierszWGrupachCidr($kolumna, $grupy)
+            : $this->sqlAdresWGrupachCidr($kolumna, $grupy, $this->table, 'podmiot', "podmiot_typ = 'ip'"), null, false);
     }
 
     /**
