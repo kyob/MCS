@@ -35,7 +35,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: mbstring, intl, curl, dom, xml, sqlite3, pdo_sqlite, pgsql, pdo_pgsql, imap
-          coverage: pcov
+          coverage: none
           cache: composer
 
       - name: Instalacja zależności z composer.lock
@@ -46,4 +46,4 @@ jobs:
         run: composer audit --locked
 
       - name: Testy (phpunit)
-        run: vendor/bin/phpunit
+        run: vendor/bin/phpunit --no-coverage
