@@ -68,7 +68,7 @@ class Plugin implements SourcePluginInterface
     {
         return PluginOpisPolaczenia::plikIKanal(
             '',
-            'lokalny resolver DNS (gethostbyaddr / gethostbyname)',
+            'lokalny resolver DNS (PTR i A, mcs.revDns.resolver)',
             '',
             true,
             'dns',

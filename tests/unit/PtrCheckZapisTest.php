@@ -3,6 +3,7 @@
 use App\Libraries\IncydentZapis;
 use App\Libraries\OpcjeMcs;
 use App\Libraries\Siec\AsMatcher;
+use App\Libraries\Siec\PtrResolver;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use McsPluginy\ptr_check\BladDns;
@@ -114,8 +115,16 @@ final class PtrCheckZapisTest extends CIUnitTestCase
         );
     }
 
+    /** @var list<resource> */
+    private array $atrapy = [];
+
     protected function tearDown(): void
     {
+        foreach ($this->atrapy as $p) {
+            proc_terminate($p);
+            proc_close($p);
+        }
+        $this->atrapy = [];
         foreach (self::TABELE as $t) {
             $this->db->query('DROP TABLE IF EXISTS ' . $this->db->prefixTable($t));
         }
@@ -359,5 +368,113 @@ final class PtrCheckZapisTest extends CIUnitTestCase
         $this->assertSame('ok', $row['status']);
         $this->assertSame('2026-01-01 00:00:00+00', $row['sprawdzone_at']);
         $this->assertSame(0, $this->db->table('mcs_incydenty')->countAllResults());
+    }
+
+    private function resolver(string $tryb = ''): PtrResolver
+    {
+        $p = proc_open([PHP_BINARY, TESTPATH . '_support/fake_dns.php', $tryb], [1 => ['pipe', 'w']], $rury);
+        $this->assertIsResource($p);
+        $this->atrapy[] = $p;
+        $port = (int) fgets($rury[1]);
+        $this->assertGreaterThan(0, $port);
+
+        return new PtrResolver('127.0.0.1', $port, 200);
+    }
+
+    /** @param list<string> $ips Serwis z prawdziwym (równoległym) odpytywaniem atrapy DNS. */
+    private function serwisDns(array $ips, PtrResolver $resolver): Serwis
+    {
+        return new Serwis($this->db, new IncydentZapis($this->db), new AsMatcher(), $resolver, static fn (): int => time(), static fn (): array => $ips);
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    private function wierszePtr(): array
+    {
+        return array_column($this->db->table('mcs_ptr_ip')->get()->getResultArray(), null, 'ip');
+    }
+
+    /** Widoczny incydent sprzed przebiegu — nie może zniknąć, gdy resolver milczy. */
+    private function stary(string $ip): void
+    {
+        (new Serwis($this->db, new IncydentZapis($this->db), new AsMatcher(), null, static fn (): int => time(), null, static fn (): string => '', static fn (): string => ''))->odswiezJeden($ip);
+    }
+
+    public function testRownolegleZachowujeOcene(): void
+    {
+        $ips = array_map(static fn (int $d): string => '198.51.100.' . $d, range(1, 10));
+        $w   = $this->serwisDns($ips, $this->resolver())->uruchom();
+
+        $this->assertSame('ok', $w['status']);
+        $this->assertStringContainsString('błędy DNS=2', $w['msg']); // SERVFAIL i timeout PTR
+        $statusy = array_map(static fn (array $r): string => $r['status'], $this->wierszePtr());
+        ksort($statusy, SORT_NATURAL);
+        $this->assertSame([
+            '198.51.100.1'  => 'ok',
+            '198.51.100.2'  => 'brak_ptr',    // NXDOMAIN
+            '198.51.100.4'  => 'ok',          // dwa rekordy PTR
+            '198.51.100.5'  => 'ok',          // CNAME (RFC 2317)
+            '198.51.100.7'  => 'mismatch',
+            '198.51.100.8'  => 'bez_forward', // SERVFAIL na forward
+            '198.51.100.9'  => 'bez_forward', // timeout forward, resolver żyje
+            '198.51.100.10' => 'bez_forward', // NXDOMAIN na forward
+        ], $statusy);
+    }
+
+    public function testOdswiezIpv6(): void
+    {
+        $w = $this->serwisDns([], $this->resolver())->odswiezJeden('2001:db8::1');
+
+        $this->assertSame('v6.test.invalid', $w['ptr']);
+        $this->assertSame('bez_forward', $w['status']);
+    }
+
+    public function testMartwyResolverPrzerywaPrzebiegBezZapisu(): void
+    {
+        $this->stary('198.51.1.1');
+        $ips = [];
+        for ($i = 0; $i < 2000; $i++) {
+            $ips[] = '198.51.' . (1 + intdiv($i, 250)) . '.' . (1 + $i % 250);
+        }
+        $start = microtime(true);
+        $w     = $this->serwisDns($ips, $this->resolver('martwy'))->uruchom();
+
+        $this->assertLessThan(8.0, microtime(true) - $start); // bez bezpiecznika ok. 13 s
+        $this->assertSame('blad', $w['status']);
+        $this->assertStringContainsString('przebieg przerwany', $w['msg']);
+        $this->assertSame(['198.51.1.1'], array_keys($this->wierszePtr()));
+        $this->assertSame(1, $this->db->table('mcs_incydenty')->where('ukryty_w_ui', false)->countAllResults());
+    }
+
+    public function testMilczacaStrefaNiePrzerywaPrzebiegu(): void
+    {
+        $ips = [];
+        for ($i = 1; $i <= 120; $i++) {
+            $ips[] = '198.51.9.' . $i;
+        }
+        for ($i = 11; $i <= 160; $i++) {
+            $ips[] = '198.51.1.' . $i;
+        }
+        $w = $this->serwisDns($ips, $this->resolver())->uruchom();
+
+        $this->assertSame('ok', $w['status']);
+        $this->assertSame(150, $w['sprawdzone']);
+        $this->assertStringContainsString('błędy DNS=120', $w['msg']);
+    }
+
+    public function testMilczacyForwardNieZamykaIncydentow(): void
+    {
+        $this->stary('198.51.1.1');
+        $ips = ['198.51.100.2']; // NXDOMAIN — ta odpowiedź jest wiarygodna i zostaje zapisana
+        for ($i = 1; $i <= 120; $i++) {
+            $ips[] = '198.51.1.' . $i;
+        }
+        $w = $this->serwisDns($ips, $this->resolver('bez-forward'))->uruchom();
+
+        $this->assertSame('blad', $w['status']);
+        $this->assertStringContainsString('przebieg przerwany', $w['msg']);
+        $wiersze = $this->wierszePtr();
+        $this->assertSame(['198.51.1.1', '198.51.100.2'], array_keys($wiersze));
+        $this->assertSame('brak_ptr', $wiersze['198.51.1.1']['status']);
+        $this->assertSame(2, $this->db->table('mcs_incydenty')->where('ukryty_w_ui', false)->countAllResults());
     }
 }
