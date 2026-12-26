@@ -13,6 +13,10 @@ class ProblemyIp
 {
     public const OKNO_TIMELINE_DNI = 14;
 
+    /** Strona IP: tyle problemów (i tyle zdarzeń w jednym problemie) trafia do HTML naraz. */
+    public const PROBLEMY_NA_STRONE = 50;
+    public const CZLONKOWIE_NA_STRONE = 50;
+
     /**
      * Okno mini-osi czasu (opcja mcs.problemyIp.oknoTimelineDni; domyślnie 14).
      */
@@ -34,6 +38,8 @@ class ProblemyIp
 
     /**
      * @param list<array<string, mixed>> $incydenty wiersze z IncydentModel::dlaPodmiotuIp
+     * @param mixed                      $strona    numer strony z GET (spoza zakresu jest przycinany)
+     * @param string                     $wybrany   md5 klucza problemu: tylko on, a strony liczą jego zdarzenia
      *
      * @return array{
      *   problemy: list<array<string, mixed>>,
@@ -41,10 +47,11 @@ class ProblemyIp
      *     max_waga: string,
      *     liczba_problemow: int,
      *     top_tytuly: list<string>
-     *   }
-     * }
+     *   },
+     *   strona: array{numer: int, naStrone: int, total: int, wybrany: string}
+     * } status liczony zawsze z całości; problemy to tylko bieżąca strona
      */
-    public function zbuduj(string $ip, array $incydenty): array
+    public function zbuduj(string $ip, array $incydenty, mixed $strona = 1, string $wybrany = ''): array
     {
         $ip = trim($ip);
         if ($ip === '' || $incydenty === []) {
@@ -55,6 +62,7 @@ class ProblemyIp
                     'liczba_problemow' => 0,
                     'top_tytuly'       => [],
                 ],
+                'strona' => ['numer' => 1, 'naStrone' => self::PROBLEMY_NA_STRONE, 'total' => 0, 'wybrany' => ''],
             ];
         }
 
@@ -87,7 +95,6 @@ class ProblemyIp
                 'waga'              => trim((string) ($inc['waga'] ?? '')),
                 'ostatnio_widziane' => (string) ($inc['ostatnio_widziane'] ?? ''),
                 'pierwsze_widziane' => (string) ($inc['pierwsze_widziane'] ?? ''),
-                'url'               => site_url('ip/' . $ip . '/incydent/' . $id),
             ];
 
             $g['waga'] = $this->maxWaga($g['waga'], trim((string) ($inc['waga'] ?? '')));
@@ -112,8 +119,44 @@ class ProblemyIp
             unset($g);
         }
 
+        // Sortowanie i status z całości; drogie pola (oś czasu, linki) dopiero dla pokazywanej strony.
+        $ranga       = IncydentModel::rangaWag();
+        $stronicowane = count($grupy) > self::PROBLEMY_NA_STRONE;
+        usort(
+            $grupy,
+            static function (array $a, array $b) use ($ranga, $stronicowane): int {
+                $ra = $ranga[$a['waga']] ?? 0;
+                $rb = $ranga[$b['waga']] ?? 0;
+                if ($ra !== $rb) {
+                    return $rb <=> $ra;
+                }
+
+                $wynik = strcmp($b['ostatnio_widziane'], $a['ostatnio_widziane']);
+
+                // Remisy muszą mieć stały porządek między żądaniami, inaczej strony gubią pozycje.
+                return $wynik !== 0 || ! $stronicowane ? $wynik : strcmp($a['klucz'], $b['klucz']);
+            },
+        );
+        $status = $this->statusZProblemow($grupy);
+
+        $wybranaGrupa = null;
+        if ($wybrany !== '') {
+            foreach ($grupy as $g) {
+                if (md5($g['klucz']) === $wybrany) {
+                    $wybranaGrupa = $g;
+                    break;
+                }
+            }
+        }
+
+        $naStrone = $wybranaGrupa === null ? self::PROBLEMY_NA_STRONE : self::CZLONKOWIE_NA_STRONE;
+        $total    = count($wybranaGrupa === null ? $grupy : $wybranaGrupa['czlonkowie']);
+        $numer    = min(max(1, (int) $strona), max(1, (int) ceil($total / $naStrone)));
+        $offset   = ($numer - 1) * $naStrone;
+        $widoczne = $wybranaGrupa === null ? array_slice($grupy, $offset, $naStrone) : [$wybranaGrupa];
+
         $wszystkieIds = [];
-        foreach ($grupy as $g) {
+        foreach ($widoczne as $g) {
             foreach ($g['czlonkowie'] as $c) {
                 $wszystkieIds[] = $c['id'];
             }
@@ -121,7 +164,7 @@ class ProblemyIp
         $dniAktywne = $this->dniAktywneObserwacji($wszystkieIds, self::oknoTimelineDni());
 
         $problemy = [];
-        foreach ($grupy as $g) {
+        foreach ($widoczne as $g) {
             $port     = $g['port'];
             $proto    = $g['protokol'];
             $portTekst = ($port !== null && $port !== '')
@@ -136,12 +179,25 @@ class ProblemyIp
                 $g['czlonkowie'],
             );
 
+            $liczba     = count($g['czlonkowie']);
+            $duzaGrupa  = $liczba > self::CZLONKOWIE_NA_STRONE;
             usort(
                 $g['czlonkowie'],
-                static function (array $a, array $b): int {
-                    return strcmp($b['ostatnio_widziane'], $a['ostatnio_widziane']);
+                static function (array $a, array $b) use ($duzaGrupa): int {
+                    $wynik = strcmp($b['ostatnio_widziane'], $a['ostatnio_widziane']);
+
+                    return $wynik !== 0 || ! $duzaGrupa ? $wynik : $b['id'] <=> $a['id'];
                 },
             );
+            $czlonkowie = array_slice(
+                $g['czlonkowie'],
+                $wybranaGrupa === null ? 0 : $offset,
+                self::CZLONKOWIE_NA_STRONE,
+            );
+            foreach ($czlonkowie as &$c) {
+                $c['url'] = site_url('ip/' . $ip . '/incydent/' . $c['id']);
+            }
+            unset($c);
 
             $problemy[] = [
                 'klucz'              => $g['klucz'],
@@ -152,31 +208,23 @@ class ProblemyIp
                 'kategoria_etykieta' => $this->etykiety->kategoria($g['kategoria']),
                 'tytul'              => $g['tytul'],
                 'port_tekst'         => $portTekst,
-                'liczba_zdarzen'     => count($g['czlonkowie']),
+                'liczba_zdarzen'     => $liczba,
                 'pierwsze_widziane'  => $g['pierwsze_widziane'],
                 'ostatnio_widziane'  => $g['ostatnio_widziane'],
                 'timeline'           => $timeline,
-                'czlonkowie'         => $g['czlonkowie'],
+                'czlonkowie'         => $czlonkowie,
             ];
         }
 
-        $ranga = IncydentModel::rangaWag();
-        usort(
-            $problemy,
-            static function (array $a, array $b) use ($ranga): int {
-                $ra = $ranga[$a['waga']] ?? 0;
-                $rb = $ranga[$b['waga']] ?? 0;
-                if ($ra !== $rb) {
-                    return $rb <=> $ra;
-                }
-
-                return strcmp($b['ostatnio_widziane'], $a['ostatnio_widziane']);
-            },
-        );
-
         return [
             'problemy' => $problemy,
-            'status'   => $this->statusZProblemow($problemy),
+            'status'   => $status,
+            'strona'   => [
+                'numer'    => $numer,
+                'naStrone' => $naStrone,
+                'total'    => $total,
+                'wybrany'  => $wybranaGrupa === null ? '' : $wybrany,
+            ],
         ];
     }
 
