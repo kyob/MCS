@@ -95,7 +95,23 @@ class Incydent extends BaseController
 
         DziennikAudytu::zapisz('incydent ukryty', ['id' => $id, 'ip' => $ip]);
 
-        return redirect()->to('/ip/' . rawurlencode($ip))
+        return redirect()->to('/ip/' . rawurlencode($ip) . $this->widokListyIp())
             ->with('komunikat', "Ukryto incydent #{$id}.");
+    }
+
+    /**
+     * Strona listy problemów, z której przyszedł formularz (tylko znane parametry).
+     */
+    private function widokListyIp(): string
+    {
+        $parametry = [];
+        foreach (['zrodlo', 'problem', 'page'] as $nazwa) {
+            $wartosc = $this->request->getGet($nazwa);
+            if (is_string($wartosc) && $wartosc !== '') {
+                $parametry[$nazwa] = $wartosc;
+            }
+        }
+
+        return $parametry === [] ? '' : '?' . http_build_query($parametry);
     }
 }

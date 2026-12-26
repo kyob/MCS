@@ -129,4 +129,95 @@ final class ProblemyIpTest extends CIUnitTestCase
         ]);
         $this->assertNotSame($a, $b);
     }
+
+    public function testStronicowanieNieZmieniaStatusuAniKolejnosci(): void
+    {
+        $incydenty = [];
+        for ($i = 1; $i <= 120; $i++) {
+            // Najgorszy problem ma id 120; SQL dałby go pierwszego, biblioteka sortuje sama.
+            $incydenty[] = $this->incydent($i, 'Problem ' . $i, $i === 7 ? 'critical' : 'low');
+        }
+
+        $lib    = new ProblemyIp($this->db);
+        $klucze = [];
+        foreach ([1, 2, 3] as $nr) {
+            $wynik = $lib->zbuduj('198.51.100.10', $incydenty, (string) $nr);
+            $this->assertSame(120, $wynik['status']['liczba_problemow']);
+            $this->assertSame('critical', $wynik['status']['max_waga']);
+            $this->assertSame(['numer' => $nr, 'naStrone' => 50, 'total' => 120, 'wybrany' => ''], $wynik['strona']);
+            $klucze = array_merge($klucze, array_column($wynik['problemy'], 'klucz'));
+        }
+        $this->assertCount(120, $klucze);
+        $this->assertCount(120, array_unique($klucze));
+        $this->assertSame('Problem 7', $lib->zbuduj('198.51.100.10', $incydenty)['problemy'][0]['tytul']);
+        $this->assertCount(50, $lib->zbuduj('198.51.100.10', $incydenty, 2)['problemy']);
+
+        // Kolejność wejścia (remisy z SQL) nie może przesuwać pozycji między stronami.
+        $odwrotnie = $lib->zbuduj('198.51.100.10', array_reverse($incydenty), 2);
+        $this->assertSame(array_slice($klucze, 50, 50), array_column($odwrotnie['problemy'], 'klucz'));
+    }
+
+    public function testStronaSpozaZakresuINieliczbowa(): void
+    {
+        $incydenty = [];
+        for ($i = 1; $i <= 60; $i++) {
+            $incydenty[] = $this->incydent($i, 'Problem ' . $i);
+        }
+        $lib = new ProblemyIp($this->db);
+
+        foreach (['999' => 2, '0' => 1, '-3' => 1, 'abc' => 1, '' => 1] as $wejscie => $oczekiwana) {
+            $wynik = $lib->zbuduj('198.51.100.10', $incydenty, (string) $wejscie);
+            $this->assertSame($oczekiwana, $wynik['strona']['numer'], 'page=' . $wejscie);
+            $this->assertCount($oczekiwana === 1 ? 50 : 10, $wynik['problemy']);
+        }
+        $this->assertSame(1, $lib->zbuduj('198.51.100.10', $incydenty, null)['strona']['numer']);
+        $this->assertSame(1, $lib->zbuduj('198.51.100.10', $incydenty, ['2'])['strona']['numer']);
+    }
+
+    public function testDuzyProblemMaLimitZdarzenIPelnaListePoWyborze(): void
+    {
+        $incydenty = [];
+        for ($i = 1; $i <= 130; $i++) {
+            $incydenty[] = $this->incydent($i, 'Jeden');
+        }
+        $incydenty[] = $this->incydent(131, 'Drugi');
+        $lib = new ProblemyIp($this->db);
+
+        $lista = $lib->zbuduj('198.51.100.10', $incydenty);
+        $jeden = array_values(array_filter($lista['problemy'], static fn (array $p): bool => $p['tytul'] === 'Jeden'))[0];
+        $this->assertSame(130, $jeden['liczba_zdarzen']);
+        $this->assertCount(50, $jeden['czlonkowie']);
+        $this->assertSame(2, $lista['status']['liczba_problemow']);
+
+        $ids = [];
+        foreach ([1, 2, 3] as $nr) {
+            $wynik = $lib->zbuduj('198.51.100.10', $incydenty, $nr, md5($jeden['klucz']));
+            $this->assertSame(130, $wynik['strona']['total']);
+            $this->assertSame(2, $wynik['status']['liczba_problemow']);
+            $this->assertCount(1, $wynik['problemy']);
+            $ids = array_merge($ids, array_column($wynik['problemy'][0]['czlonkowie'], 'id'));
+        }
+        sort($ids);
+        $this->assertSame(range(1, 130), $ids);
+
+        $this->assertSame('', $lib->zbuduj('198.51.100.10', $incydenty, 1, 'nie-ma-takiego')['strona']['wybrany']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function incydent(int $id, string $tytul, string $waga = 'low'): array
+    {
+        return [
+            'id'                => $id,
+            'zrodlo'            => 'cert_n6',
+            'waga'              => $waga,
+            'kategoria'         => 'vulnerability',
+            'tytul'             => $tytul,
+            'port'              => 21,
+            'protokol'          => 'tcp',
+            'pierwsze_widziane' => '2026-09-01 10:00:00',
+            'ostatnio_widziane' => '2026-09-10 10:00:00',
+        ];
+    }
 }

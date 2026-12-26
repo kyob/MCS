@@ -158,7 +158,20 @@ class Ip extends BaseController
         $model     = model(IncydentModel::class);
         $incydenty = $model->dlaPodmiotuIp($ip, $filtrZrodlo);
         $zrodla    = $model->zrodlaDlaPodmiotuIp($ip);
-        $agregat   = (new ProblemyIp())->zbuduj($ip, $incydenty);
+        $wybrany   = $this->request->getGet('problem');
+        $agregat   = (new ProblemyIp())->zbuduj(
+            $ip,
+            $incydenty,
+            $this->request->getGet('page'),
+            is_string($wybrany) ? $wybrany : '',
+        );
+        $strona = $agregat['strona'];
+        $pager  = null;
+        if ($strona['total'] > $strona['naStrone']) {
+            $pager = service('pager');
+            $pager->store('default', $strona['numer'], $strona['naStrone'], $strona['total']);
+            $pager->setPath('ip/' . $ip);
+        }
         $ipNowe    = isset($model->ipNowe([$ip], OpcjeMcs::int('mcs.nowe.dni'))[$ip]);
 
         $matcher         = new AsMatcher();
@@ -237,6 +250,8 @@ class Ip extends BaseController
             'problemy'           => $agregat['problemy'],
             'ipNowe'             => $ipNowe,
             'statusIp'           => $agregat['status'],
+            'strona'             => $strona,
+            'pager'              => $pager,
             'zrodla'             => $zrodla,
             'filtrZrodlo'        => $filtrZrodlo,
             'asMatchWlaczone'    => $asMatchWlaczone,

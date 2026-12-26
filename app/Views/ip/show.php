@@ -67,6 +67,15 @@ $wtyczki = array_merge(
     $lms = is_array($lmsCache ?? null) ? $lmsCache : [];
     $lmsTrafiony = ! empty($lms['trafiony']);
     $lmsDisabled = (! empty($lmsKomunikat) && ($lmsTryb ?? '') === 'brak_konfiguracji');
+    $strona = is_array($strona ?? null) ? $strona : [];
+    $nrStrony = (int) ($strona['numer'] ?? 1);
+    $naStrone = (int) ($strona['naStrone'] ?? 0);
+    $wTotal = (int) ($strona['total'] ?? 0);
+    $wybrany = (string) ($strona['wybrany'] ?? '');
+    $zrodloQuery = ($filtrZrodlo ?? null) !== null ? ['zrodlo' => $filtrZrodlo] : [];
+    // Poza pierwszą stroną formularz „Ukryj” niesie parametry, żeby wrócić w to samo miejsce.
+    $powrot = array_filter(['problem' => $wybrany, 'page' => $nrStrony > 1 ? $nrStrony : null]);
+    $powrot = $powrot === [] ? '' : '?' . http_build_query($zrodloQuery + $powrot);
     ?>
 
     <div class="card border-0 shadow-sm rounded-3 mb-4<?= esc($borderStatus, 'attr') ?>">
@@ -182,6 +191,12 @@ $wtyczki = array_merge(
             <h2 class="h5 mb-0">Problemy</h2>
         </div>
         <div class="card-body pt-3">
+<?php if ($wybrany !== ''): ?>
+                <p class="small mb-2">
+                    Jeden problem.
+                    <a href="<?= esc(site_url('ip/' . $ip) . ($zrodloQuery === [] ? '' : '?' . http_build_query($zrodloQuery)), 'attr') ?>">Wróć do wszystkich problemów</a>
+                </p>
+            <?php endif; ?>
             <?php if ($problemy === []): ?>
                 <p class="text-body-secondary mb-0">Brak problemów.</p>
             <?php else: ?>
@@ -200,9 +215,9 @@ $wtyczki = array_merge(
                         ?>
                         <div class="accordion-item bg-transparent<?= esc($borderProb, 'attr') ?>">
                             <h3 class="accordion-header" id="<?= esc($headingId, 'attr') ?>">
-                                <button class="accordion-button collapsed" type="button"
+                                <button class="accordion-button<?= $wybrany === '' ? ' collapsed' : '' ?>" type="button"
                                         data-bs-toggle="collapse" data-bs-target="#<?= esc($collapseId, 'attr') ?>"
-                                        aria-expanded="false" aria-controls="<?= esc($collapseId, 'attr') ?>">
+                                        aria-expanded="<?= $wybrany === '' ? 'false' : 'true' ?>" aria-controls="<?= esc($collapseId, 'attr') ?>">
                                     <span class="d-flex flex-column gap-1 w-100 pe-2">
                                         <span class="d-flex flex-wrap gap-1 align-items-center">
                                             <span class="badge text-bg-info-subtle text-info-emphasis border border-info-subtle">
@@ -241,7 +256,7 @@ $wtyczki = array_merge(
                                     </span>
                                 </button>
                             </h3>
-                            <div id="<?= esc($collapseId, 'attr') ?>" class="accordion-collapse collapse"
+                            <div id="<?= esc($collapseId, 'attr') ?>" class="accordion-collapse collapse<?= $wybrany === '' ? '' : ' show' ?>"
                                  aria-labelledby="<?= esc($headingId, 'attr') ?>" data-bs-parent="#accordionProblemy">
                                 <div class="accordion-body py-2">
                                     <?php if ($czlonkowie === []): ?>
@@ -261,7 +276,7 @@ $wtyczki = array_merge(
                                                     </span>
                                                     <?php if ($czId > 0): ?>
                                                         <form method="post"
-                                                              action="<?= site_url('ip/' . $ip . '/incydent/' . $czId . '/ukryj') ?>"
+                                                              action="<?= site_url('ip/' . $ip . '/incydent/' . $czId . '/ukryj') . esc($powrot, 'attr') ?>"
                                                               class="m-0"
                                                               onsubmit="return confirm('Ukryć ten incydent w UI? (triage FP — dane zostają w bazie)');">
                                                             <?= csrf_field() ?>
@@ -273,11 +288,26 @@ $wtyczki = array_merge(
                                                 </li>
                                             <?php endforeach; ?>
                                         </ul>
+<?php if ($wybrany === '' && $liczba > count($czlonkowie)): ?>
+                                            <p class="small text-body-secondary mt-2 mb-0">
+                                                Pokazano <?= count($czlonkowie) ?> z <?= $liczba ?> zdarzeń.
+                                                <a href="<?= esc(site_url('ip/' . $ip) . '?' . http_build_query($zrodloQuery + ['problem' => md5((string) ($problem['klucz'] ?? ''))]), 'attr') ?>">Pokaż wszystkie</a>
+                                            </p>
+                                        <?php endif; ?>
                                     <?php endif; ?>
                                 </div>
                             </div>
                         </div>
                     <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+<?php if (! empty($pager)): ?>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                    <span class="small text-body-secondary">
+                        <?= $wybrany === '' ? 'Problemy' : 'Zdarzenia' ?>
+                        <?= ($nrStrony - 1) * $naStrone + 1 ?>–<?= min($nrStrony * $naStrone, $wTotal) ?> z <?= $wTotal ?>
+                    </span>
+                    <?= $pager->only(['zrodlo', 'problem'])->links() ?>
                 </div>
             <?php endif; ?>
         </div>
