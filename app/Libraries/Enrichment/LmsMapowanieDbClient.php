@@ -84,9 +84,11 @@ class LmsMapowanieDbClient
     }
 
     /**
+     * @param ?int $limit limit zapytania z żądania WWW (s); null = pełne limity (CLI, cron)
+     *
      * @return list<array<string, mixed>>
      */
-    public function lookup(string $ip): array
+    public function lookup(string $ip, ?int $limit = null): array
     {
         $ip = trim($ip);
         if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
@@ -104,7 +106,21 @@ class LmsMapowanieDbClient
             . ' WHERE n.ipaddr = ? OR (n.ipaddr_pub IS NOT NULL AND n.ipaddr_pub <> 0 AND n.ipaddr_pub = ?)'
             . ' ORDER BY n.id ASC, CASE WHEN n.ipaddr = ? THEN 1 ELSE 0 END DESC, n.access DESC';
 
-        return $this->fetchAll($sql, [$long, $long, $long]);
+        return $this->fetchAll($sql, [$long, $long, $long], $limit);
+    }
+
+    /**
+     * Czy błąd oznacza nieosiągalny LMS: połączenie (08…) albo przerwane zapytanie lub serwer (57…).
+     */
+    public static function niedostepnosc(Throwable $e): bool
+    {
+        if (! $e instanceof PDOException) {
+            return false;
+        }
+
+        // Nieudane połączenie ma w getCode() kod libpq 7, zapytanie ma SQLSTATE w errorInfo.
+        return $e->getCode() === 7
+            || preg_match('/^(08|57)/', (string) ($e->errorInfo[0] ?? '')) === 1;
     }
 
     /**
@@ -186,9 +202,9 @@ SQL;
      *
      * @return list<array<string, mixed>>
      */
-    private function fetchAll(string $sql, array $params): array
+    private function fetchAll(string $sql, array $params, ?int $limit = null): array
     {
-        $pdo  = $this->pdo();
+        $pdo  = $this->pdo($limit);
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -220,7 +236,7 @@ SQL;
         return $out;
     }
 
-    private function pdo(): PDO
+    private function pdo(?int $limit = null): PDO
     {
         if ($this->pdo !== null) {
             return $this->pdo;
@@ -232,8 +248,11 @@ SQL;
         $pdo = new PDO($this->dsn, $this->user, $this->password, [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_TIMEOUT            => 10,
+            PDO::ATTR_TIMEOUT            => $limit === null ? 10 : 2,
         ]);
+        if ($limit !== null) {
+            $pdo->exec('SET statement_timeout = ' . ($limit * 1000));
+        }
 
         return $pdo;
     }

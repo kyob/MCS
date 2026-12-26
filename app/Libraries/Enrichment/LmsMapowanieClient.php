@@ -93,9 +93,12 @@ class LmsMapowanieClient
     }
 
     /**
-     * @return array{ok:bool,http_code:int,data:?array,error:string,raw_body:string}
+     * @param ?int $limit limit żądania WWW (s); null = pełne limity (CLI, cron)
+     *
+     * @return array{ok:bool,http_code:int,data:?array,error:string,raw_body:string,niedostepny?:bool}
+     *         niedostepny = LMS nieosiągalny (połączenie, timeout, 502–504)
      */
-    public function lookup(string $ip): array
+    public function lookup(string $ip, ?int $limit = null): array
     {
         if (! $this->hasConfig()) {
             return [
@@ -109,7 +112,7 @@ class LmsMapowanieClient
 
         $url = $this->endpointUrl(['action' => 'lookup', 'ip' => $ip]);
 
-        return $this->request('GET', $url);
+        return $this->request('GET', $url, $limit);
     }
 
     /**
@@ -237,7 +240,7 @@ class LmsMapowanieClient
     /**
      * @return array{ok:bool,http_code:int,data:?array,error:string,raw_body:string}
      */
-    private function request(string $method, string $url): array
+    private function request(string $method, string $url, ?int $limit = null): array
     {
         $headers = [
             'Accept: application/json',
@@ -260,14 +263,16 @@ class LmsMapowanieClient
                 'data'      => null,
                 'error'     => 'Odrzucono adres egress (https + publiczny IP): ' . $blad,
                 'raw_body'  => '',
+                // Także awaria DNS: nie powtarzaj rozwiązywania nazwy na każdej stronie.
+                'niedostepny' => true,
             ];
         }
 
         // Bez śledzenia redirectów: każdy kolejny cel musiałby przejść walidację egress.
         $res  = \App\Libraries\Siec\KlientHttp::wykonaj($url, [
             'metoda'     => $method,
-            'timeout'    => $this->timeout,
-            'polaczenie' => 10,
+            'timeout'    => $limit === null ? $this->timeout : min($this->timeout, $limit),
+            'polaczenie' => $limit === null ? 10 : 2,
             'naglowki'   => $headers,
             'tls'        => $this->tlsVerifyPeer,
         ]);
@@ -282,12 +287,15 @@ class LmsMapowanieClient
                 'data'      => null,
                 'error'     => $err !== '' ? $err : 'HTTP request failed',
                 'raw_body'  => '',
+                'niedostepny' => true,
             ];
         }
 
+        $bramka  = in_array($code, [502, 503, 504], true);
         $decoded = json_decode($body, true);
         if (! is_array($decoded)) {
             return [
+                'niedostepny' => $bramka,
                 'ok'        => false,
                 'http_code' => $code,
                 'data'      => null,
@@ -305,6 +313,7 @@ class LmsMapowanieClient
                 'data'      => $decoded,
                 'error'     => $msg,
                 'raw_body'  => (string) $body,
+                'niedostepny' => $bramka,
             ];
         }
 
