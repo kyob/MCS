@@ -44,6 +44,36 @@ abstract class BaseController extends Controller
     }
 
     /**
+     * Zapisuje sesję i zdejmuje blokadę jej pliku przed wolną pracą (SQL, sieć),
+     * żeby inne karty tego samego użytkownika nie czekały. Dane sesji można dalej czytać.
+     * Zapisy (set, remove, flashdata, redirect()->with()) po tym wywołaniu przepadają po cichu:
+     * przed nimi trzeba wywołać otworzSesje().
+     *
+     * @param bool $strona false dla odpowiedzi innych niż HTML (CSV, JSON)
+     */
+    protected function zwolnijSesje(bool $strona = true): void
+    {
+        // Framework zapisuje _ci_previous_url (redirect()->back(), np. po błędzie CSRF)
+        // dopiero po kontrolerze, czyli już po zamknięciu.
+        if ($strona && $this->request->is('get') && ! $this->request->isAJAX()) {
+            session()->set('_ci_previous_url', (string) current_url(true));
+        }
+
+        session()->close();
+    }
+
+    /**
+     * Ponownie blokuje i wczytuje sesję po zwolnijSesje(), gdy trzeba zapisać komunikat.
+     */
+    protected function otworzSesje(): void
+    {
+        // session_start() zamiast Session::start(): to drugie postarzyłoby flashdata drugi raz.
+        if (ENVIRONMENT !== 'testing' && session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+    }
+
+    /**
      * API z tokenem: 429, gdy wyczerpany łączny limit force=1 (płatne API). Null = można iść dalej.
      */
     protected function odmowaLimituForceApi(): ?ResponseInterface

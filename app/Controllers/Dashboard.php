@@ -186,7 +186,7 @@ class Dashboard extends BaseController
      */
     public function incydentyEksportCsv()
     {
-        $ctx     = $this->przygotujKontekst();
+        $ctx     = $this->przygotujKontekst(false);
         $filtry  = $ctx['filtry'];
         $wiersze = model(IncydentModel::class)->ostatnieIncydenty(
             $filtry['okno'],
@@ -244,6 +244,8 @@ class Dashboard extends BaseController
      */
     public function speedtest()
     {
+        $this->zwolnijSesje();
+
         $filtry = SpeedtestSerwis::parsujFiltry($this->request->getGet() ?? []);
         $serwis = new SpeedtestSerwis();
 
@@ -312,6 +314,8 @@ class Dashboard extends BaseController
      */
     public function pomiary()
     {
+        $this->zwolnijSesje();
+
         $filtry = SprawdzPomiarySerwis::parsujFiltry($this->request->getGet() ?? []);
         $serwis = new SprawdzPomiarySerwis();
 
@@ -389,6 +393,8 @@ class Dashboard extends BaseController
      */
     public function dnsbl()
     {
+        $this->zwolnijSesje();
+
         $lista = trim((string) ($this->request->getGet('lista') ?? ''));
         $cidr  = trim((string) ($this->request->getGet('cidr') ?? ''));
 
@@ -606,6 +612,8 @@ class Dashboard extends BaseController
      */
     public function dnsblSkanCsv(int $id)
     {
+        $this->zwolnijSesje(false);
+
         try {
             $w    = new \App\Libraries\Dnsbl\SkanyWidok();
             $skan = $w->skan($id);
@@ -615,6 +623,7 @@ class Dashboard extends BaseController
             $csv = \App\Libraries\Dnsbl\SkanyWidok::csv($w->wynikiCsv($id));
         } catch (\Throwable $e) {
             log_message('error', 'dnsbl csv: ' . $e->getMessage());
+            $this->otworzSesje();
 
             return redirect()->to(site_url('dashboard/dnsbl'))->with('blad', 'Nie udało się przygotować CSV skanu.');
         }
@@ -630,6 +639,8 @@ class Dashboard extends BaseController
      */
     public function spamhaus()
     {
+        $this->zwolnijSesje();
+
         $blad = null;
         try {
             $d = (new \McsPluginy\spamhaus\Widok())->dane();
@@ -643,6 +654,8 @@ class Dashboard extends BaseController
 
     public function genieacs()
     {
+        $this->zwolnijSesje();
+
         $blad = null;
         $trafienia = [];
         $topModele = [];
@@ -680,6 +693,8 @@ class Dashboard extends BaseController
 
     public function ioda()
     {
+        $this->zwolnijSesje();
+
         $blad    = null;
         $alerty  = [];
         $stan    = null;
@@ -713,6 +728,8 @@ class Dashboard extends BaseController
 
     public function rpki()
     {
+        $this->zwolnijSesje();
+
         $blad = null;
         $prefiksy = [];
         $stan = null;
@@ -742,6 +759,8 @@ class Dashboard extends BaseController
 
     public function ptr()
     {
+        $this->zwolnijSesje();
+
         $blad = null;
         $ipy = [];
         $grupy = [];
@@ -835,14 +854,19 @@ class Dashboard extends BaseController
         }
         $prefiks = trim((string) ($this->request->getPost('prefiks') ?? ''));
         $powrot = site_url('dashboard/ptr') . ($prefiks !== '' ? '?prefiks=' . rawurlencode($prefiks) : '');
+        // Zapytania DNS potrafią trwać; sesję otwieramy ponownie tylko na komunikat.
+        $this->zwolnijSesje(false);
         try {
             $serwis = new \McsPluginy\ptr_check\Serwis();
             $w = $serwis->odswiezJeden($ip);
+            $this->otworzSesje();
             $msg = 'Odświeżono ' . $ip . ' — status: ' . $w['status']
                 . ($w['problem_opis'] !== '' ? ' (' . $w['problem_opis'] . ')' : '');
 
             return redirect()->to($powrot)->with('komunikat', $msg);
         } catch (\Throwable $e) {
+            $this->otworzSesje();
+
             return redirect()->to($powrot)
                 ->with('blad', 'Nie udało się odświeżyć ' . $ip . ': ' . $e->getMessage());
         }
@@ -850,6 +874,8 @@ class Dashboard extends BaseController
 
     public function ripeAudit()
     {
+        $this->zwolnijSesje();
+
         $blad = null;
         $obiekty = [];
         $stan = null;
@@ -881,6 +907,8 @@ class Dashboard extends BaseController
 
     public function siecSkan()
     {
+        $this->zwolnijSesje();
+
         $blad = null;
         $wyniki = [];
         $stan = null;
@@ -910,6 +938,8 @@ class Dashboard extends BaseController
 
     public function shadowserverApi()
     {
+        $this->zwolnijSesje();
+
         $blad = null;
         $wiersze = [];
         $stan = null;
@@ -939,6 +969,8 @@ class Dashboard extends BaseController
 
     public function threatfox()
     {
+        $this->zwolnijSesje();
+
         $blad = null;
         try {
             $d = (new \McsPluginy\threatfox\Widok())->dane();
@@ -965,8 +997,11 @@ class Dashboard extends BaseController
             return redirect()->to('/dashboard/problematyczne-ip')->with('blad', $bladFiltrow);
         }
 
+        $this->zwolnijSesje(false);
         $csv = $eksport->csv($eksport->wiersze($filtry));
         if ($csv === null) {
+            $this->otworzSesje();
+
             return redirect()->to('/dashboard/problematyczne-ip')->with('blad', 'Nie udało się przygotować eksportu CSV.');
         }
 
@@ -1140,9 +1175,12 @@ class Dashboard extends BaseController
      *   queryEksport: string
      * }
      */
-    private function przygotujKontekst(): array
+    private function przygotujKontekst(bool $strona = true): array
     {
-        $filtry          = $this->parsujFiltry();
+        $filtry = $this->parsujFiltry();
+        // Ostatni zapis do sesji to filtry wyżej; dalej tylko ciężki SQL i odczyty.
+        $this->zwolnijSesje($strona);
+
         $matcher         = new AsMatcher();
         $asMatchWlaczone = $matcher->jestWlaczone();
         $cidr            = ! empty($filtry['bladCidr']) ? null : ($filtry['cidr'] ?? null);
