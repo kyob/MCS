@@ -30,6 +30,9 @@ class Ip extends BaseController
 {
     public function show(string $ip)
     {
+        // Karta IP nic nie zapisuje w sesji, a odpytuje LMS i DNS.
+        $this->zwolnijSesje();
+
         $ip = trim($ip);
         $email = (string) session()->get('mcs_user_email');
         $rola  = (string) session()->get('mcs_user_rola');
@@ -375,6 +378,9 @@ class Ip extends BaseController
     {
         $ip     = trim($ip);
         $serwis = $this->nowySerwis($klasa);
+
+        // Odpowiedź to JSON bez zapisów do sesji, a POST pyta zewnętrzne API.
+        $this->zwolnijSesje(false);
 
         if ($this->request->is('post')) {
             // wiele wywołań API (np. RIPEstat whois potrafi trwać >10 s) — podnieś limit czasu tego requestu
