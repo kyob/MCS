@@ -95,6 +95,7 @@ final class OpcjeMcsTest extends CIUnitTestCase
             'mcs.speedtest.httpTimeout'             => 120,
             'mcs.speedtest.httpConnectTimeout'      => 15,
             'mcs.lms.httpTimeout'                   => 60,
+            'mcs.lms.wwwTimeout'                    => 3,
             'mcs.lms.cacheTtl'                      => 86400,
             'mcs.lms.syncPageSize'                  => 2000,
             'mcs.lms.syncMaxPages'                  => 100,

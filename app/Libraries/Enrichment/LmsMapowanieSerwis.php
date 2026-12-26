@@ -3,6 +3,7 @@
 namespace App\Libraries\Enrichment;
 
 use App\Libraries\BladUi;
+use App\Libraries\OpcjeMcs;
 use App\Libraries\PluginOpisPolaczenia;
 use App\Models\EnrichmentLmsModel;
 
@@ -16,6 +17,13 @@ use App\Models\EnrichmentLmsModel;
  */
 class LmsMapowanieSerwis extends EnrichmentSerwisBaza
 {
+    /** Pamięć awarii LMS dla całej usługi: klucz cache i czas życia (s). */
+    private const AWARIA_KLUCZ = 'mcs_lms_awaria';
+    private const AWARIA_TTL   = 60;
+
+    /** Limit czekania na LMS w żądaniu WWW (s); null = CLI/cron, pełne limity. */
+    private ?int $limitWww;
+
     private LmsMapowanieClient $http;
     private LmsMapowanieDbClient $db;
     private string $nodeUrlTemplate;
@@ -27,7 +35,9 @@ class LmsMapowanieSerwis extends EnrichmentSerwisBaza
         ?int $cacheTtl = null,
         ?string $fixturePath = null,
         ?string $nodeUrlTemplate = null,
+        ?bool $www = null,
     ) {
+        $this->limitWww        = ($www ?? ! is_cli()) ? OpcjeMcs::int('mcs.lms.wwwTimeout') : null;
         $this->http            = $http ?? LmsMapowanieClient::fromEnv();
         $this->db              = $db ?? LmsMapowanieDbClient::fromEnv();
         $this->ustawCache(
@@ -39,6 +49,14 @@ class LmsMapowanieSerwis extends EnrichmentSerwisBaza
         );
         $this->nodeUrlTemplate = $nodeUrlTemplate
             ?? trim((string) env('mcs.lms.nodeUrlTemplate', ''));
+    }
+
+    /**
+     * @return array{ok:bool,z_cache:bool,tryb:string,blad:?string,ip:string,wynik:?array<string,mixed>}
+     */
+    public function sprawdz(string $ip, bool $force = false): array
+    {
+        return $this->szkieletSprawdz($ip, $force, ['force' => $force]);
     }
 
     protected function maZrodlo(): bool
@@ -127,11 +145,26 @@ class LmsMapowanieSerwis extends EnrichmentSerwisBaza
      */
     protected function zZrodla(string $ip, array $kontekst): array
     {
+        // Po awarii strony nie czekają na LMS; „Odśwież” (force) i CLI pytają zawsze.
+        if ($this->limitWww !== null && empty($kontekst['force'])) {
+            $awaria = cache(self::AWARIA_KLUCZ);
+            if (is_string($awaria)) {
+                return $this->odpowiedz(false, false, $this->trybZrodla(), $awaria, $ip, null);
+            }
+        }
+
         if ($this->http->hasConfig()) {
             return $this->zHttpLookup($ip);
         }
 
         return $this->zDbLookup($ip);
+    }
+
+    private function zapamietajAwarie(string $blad): void
+    {
+        if ($this->limitWww !== null) {
+            cache()->save(self::AWARIA_KLUCZ, $blad, self::AWARIA_TTL);
+        }
     }
 
     /**
@@ -219,8 +252,12 @@ class LmsMapowanieSerwis extends EnrichmentSerwisBaza
      */
     private function zHttpLookup(string $ip): array
     {
-        $resp = $this->http->lookup($ip);
+        $resp = $this->http->lookup($ip, $this->limitWww);
         if (! $resp['ok'] || ! is_array($resp['data'])) {
+            if (! empty($resp['niedostepny'])) {
+                $this->zapamietajAwarie($resp['error']);
+            }
+
             return [
                 'ok'      => false,
                 'z_cache' => false,
@@ -230,6 +267,8 @@ class LmsMapowanieSerwis extends EnrichmentSerwisBaza
                 'wynik'   => null,
             ];
         }
+
+        cache()->delete(self::AWARIA_KLUCZ);
 
         $data  = $resp['data'];
         $items = $data['items'] ?? null;
@@ -278,17 +317,27 @@ class LmsMapowanieSerwis extends EnrichmentSerwisBaza
     private function zDbLookup(string $ip): array
     {
         try {
-            $rows = $this->db->lookup($ip);
+            $rows = $this->db->lookup($ip, $this->limitWww);
         } catch (\Throwable $e) {
+            // #433: do UI/JSON tylko generyczny komunikat + ID zdarzenia (pełny błąd w logu)
+            $blad = BladUi::komunikat($e, 'LMS lookup DB ' . $ip);
+            if (LmsMapowanieDbClient::niedostepnosc($e)) {
+                $this->zapamietajAwarie($blad);
+            }
+
             return [
                 'ok'      => false,
                 'z_cache' => false,
                 'tryb'    => 'db',
-                // #433: do UI/JSON tylko generyczny komunikat + ID zdarzenia (pełny błąd w logu)
-                'blad'    => BladUi::komunikat($e, 'LMS lookup DB ' . $ip),
+                'blad'    => $blad,
                 'ip'      => $ip,
                 'wynik'   => null,
             ];
+        }
+
+        // Dla IPv6 klient nie łączy się z LMS, więc to nie dowodzi, że LMS działa.
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+            cache()->delete(self::AWARIA_KLUCZ);
         }
 
         if ($rows === []) {

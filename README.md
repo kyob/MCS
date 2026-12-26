@@ -71,6 +71,8 @@ W każdej integracji token musi być taki sam po obu stronach. Dla mapowania i b
 
 Mapowanie może też czytać bezpośrednio z bazy PostgreSQL LMS (`mcs.lms.db*`), bez pluginu. Zalecamy plugin, bo nie wymaga udostępniania bazy.
 
+Na stronach i przyciskach MCS czeka na LMS najwyżej `mcs.lms.wwwTimeout` sekund (domyślnie 3, w bazie dodatkowo do 2 s na połączenie). Po błędzie połączenia lub przekroczeniu limitu przez 60 s pokazuje ten sam komunikat bez pytania LMS. „Odśwież” pyta od razu. Komendy i cron używają pełnego `mcs.lms.httpTimeout`.
+
 ## Wymagania
 
 - PHP 8.4 lub nowszy, rozszerzenia wymagane przez CodeIgniter 4.7

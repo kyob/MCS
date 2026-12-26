@@ -171,6 +171,10 @@ final class OpcjeMcs
         $d['mcs.lms.httpTimeout'] = [
             'grupa' => 'LMS mapowanie', 'etykieta' => 'Timeout HTTP (s)', 'typ' => 'int', 'domyslna' => '60', 'min' => 3, 'max' => 600,
         ];
+        $d['mcs.lms.wwwTimeout'] = [
+            'grupa' => 'LMS mapowanie', 'etykieta' => 'Limit czasu na stronie WWW (s)', 'typ' => 'int', 'domyslna' => '3', 'min' => 1, 'max' => 60,
+            'opis'  => 'Jak długo strona i przyciski czekają na LMS (nie dłużej niż „Timeout HTTP”). Na samo połączenie są 2 s. Komendy i cron używają „Timeout HTTP”. Zwiększ, gdy LMS odpowiada wolno.',
+        ];
         $d['mcs.lms.cacheTtl']     = $ttl('LMS mapowanie', self::DOBA);
         $d['mcs.lms.syncPageSize'] = [
             'grupa' => 'LMS mapowanie', 'etykieta' => 'Sync — rekordów na stronę', 'typ' => 'int', 'domyslna' => '2000', 'min' => 1, 'max' => 50000,
