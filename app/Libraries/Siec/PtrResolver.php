@@ -4,6 +4,7 @@ namespace App\Libraries\Siec;
 
 use App\Libraries\Dnsbl\DnsPakiet;
 use App\Libraries\Dnsbl\DnsblNarzedzia;
+use App\Libraries\Dnsbl\SilnikZapytan;
 use App\Libraries\OpcjeMcs;
 
 /**
@@ -20,6 +21,14 @@ use App\Libraries\OpcjeMcs;
 final class PtrResolver
 {
     public const TYP_PTR = 12;
+
+    private const W_LOCIE = 32;
+
+    /** Tyle zapytań z rzędu bez żadnej odpowiedzi uruchamia kontrolę resolvera. */
+    private const PROG_CISZY = 100;
+
+    /** Forward rozwiązuje się rekurencyjnie, więc dostaje więcej czasu niż PTR z cache. */
+    private const FORWARD_TIMEOUT_S = 2.0;
 
     private string $serwer;
     private int $port;
@@ -112,6 +121,126 @@ final class PtrResolver
                 fclose($socket);
             }
         }
+    }
+
+    /**
+     * Równoległe zapytaj() dla wielu IP — te same stany. 'przerwano' = resolver milczy,
+     * reszta zapytań nie została wysłana do końca i ma stan 'blad'.
+     *
+     * @param list<string> $ips poprawne adresy IP
+     *
+     * @return array{wyniki: array<string, array{stan: 'ok'|'brak'|'blad', nazwa: ?string}>, przerwano: bool}
+     */
+    public function zapytajWiele(array $ips): array
+    {
+        $zadania = [];
+        foreach ($ips as $ip) {
+            $zadania[$ip] = ['klucz' => $ip, 'nazwa' => self::nazwaPtr($ip), 'typ' => self::TYP_PTR];
+        }
+        // Bez ponowień — jak zapytaj().
+        [$odp, $przerwano] = $this->rownolegle($zadania, $this->timeout, 0);
+
+        $wyniki = [];
+        foreach ($ips as $ip) {
+            $wynik = ['stan' => 'blad', 'nazwa' => null];
+            $buf   = $odp[$ip]['pakiet'] ?? null;
+            if ($buf !== null) {
+                try {
+                    $wynik = self::klasyfikujOdpowiedz($buf, (int) unpack('n', $buf)[1]);
+                } catch (\Throwable) {
+                    // uszkodzony pakiet = 'blad'
+                }
+            }
+            $wyniki[$ip] = $wynik;
+        }
+
+        return ['wyniki' => $wyniki, 'przerwano' => $przerwano];
+    }
+
+    /**
+     * Równoległy forward (rekord A) przez ten sam resolver. Jak gethostbyname(): pierwszy adres
+     * albo '' (NXDOMAIN, SERVFAIL, brak odpowiedzi). Inaczej niż gethostbyname(): nie czyta
+     * /etc/hosts ani search domain.
+     *
+     * @param list<string> $nazwy
+     *
+     * @return array{adresy: array<string, string>, bezOdpowiedzi: array<string, true>, przerwano: bool}
+     */
+    public function adresyWiele(array $nazwy): array
+    {
+        $zadania = [];
+        foreach ($nazwy as $nazwa) {
+            if (filter_var($nazwa, FILTER_VALIDATE_IP) === false) {
+                $zadania[$nazwa] = ['klucz' => $nazwa, 'nazwa' => $nazwa, 'typ' => DnsPakiet::TYP_A];
+            }
+        }
+        // Jedno ponowienie — zgubiony pakiet nie może udawać braku rekordu A.
+        [$odp, $przerwano] = $this->rownolegle($zadania, max(self::FORWARD_TIMEOUT_S, $this->timeout), 1);
+
+        $adresy = $bezOdpowiedzi = [];
+        foreach ($nazwy as $nazwa) {
+            if (! isset($zadania[$nazwa])) {
+                $adresy[$nazwa] = (string) $nazwa; // PTR będący adresem IP
+                continue;
+            }
+            $w              = $odp[$nazwa] ?? null;
+            $adresy[$nazwa] = ($w['rcode'] ?? null) === DnsPakiet::RCODE_NOERROR ? ($w['a'][0] ?? '') : '';
+            if ($w === null || in_array($w['status'], ['timeout', 'blad', 'anulowane'], true)) {
+                $bezOdpowiedzi[$nazwa] = true;
+            }
+        }
+
+        return ['adresy' => $adresy, 'bezOdpowiedzi' => $bezOdpowiedzi, 'przerwano' => $przerwano];
+    }
+
+    /**
+     * @param array<string, array{klucz: string, nazwa: string, typ: int}> $zadania
+     *
+     * @return array{0: array<string, array<string, mixed>>, 1: bool} odpowiedzi + czy przerwano
+     */
+    private function rownolegle(array $zadania, float $timeout, int $retry): array
+    {
+        if ($zadania === []) {
+            return [[], false];
+        }
+        // Wiele grup, bo silnik w jednym obiegu wysyła po jednym zapytaniu na grupę.
+        $lista = [];
+        $i     = 0;
+        foreach ($zadania as $z) {
+            $lista[] = $z + ['grupa' => 'g' . ($i++ % self::W_LOCIE)];
+        }
+        $silnik    = new SilnikZapytan($this->serwer, $this->port, 1_000_000.0, self::W_LOCIE, $timeout, $retry);
+        $cisza     = 0;
+        $przerwano = false;
+        $odp       = $silnik->wykonaj($lista, function (string $klucz, array $w) use ($silnik, &$cisza, &$przerwano): void {
+            $cisza = $w['status'] === 'odp' ? 0 : $cisza + 1;
+            if ($przerwano || $cisza < self::PROG_CISZY) {
+                return;
+            }
+            // Milczeć może też sama jedna strefa — zanim przerwiemy, pytamy o adres lokalny.
+            if ($this->zyje()) {
+                $cisza = 0;
+
+                return;
+            }
+            $przerwano = true;
+            for ($g = 0; $g < self::W_LOCIE; $g++) {
+                $silnik->anulujGrupe('g' . $g);
+            }
+        });
+
+        return [$odp, $przerwano];
+    }
+
+    private function zyje(): bool
+    {
+        for ($i = 0; $i < 3; $i++) {
+            if ($this->zapytaj('127.0.0.1')['stan'] !== 'blad') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

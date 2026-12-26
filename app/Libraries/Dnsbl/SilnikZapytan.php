@@ -47,7 +47,7 @@ class SilnikZapytan
      * @param list<array{klucz: string, grupa: string, nazwa: string, typ: int}> $zadania
      * @param callable(string, array<string, mixed>, array<string, mixed>): void|null $poOdpowiedzi (klucz, wynik, zadanie)
      *
-     * @return array<string, array{status: string, rcode: ?int, a: list<string>, txt: list<string>, blad: string}>
+     * @return array<string, array{status: string, rcode: ?int, a: list<string>, txt: list<string>, blad: string, pakiet?: string}>
      */
     public function wykonaj(array $zadania, ?callable $poOdpowiedzi = null): array
     {
@@ -196,7 +196,8 @@ class SilnikZapytan
                 }
                 fclose($s);
                 unset($wLocie[$k]);
-                $zapisz($f['z'], self::wynik('odp', $odp['rcode'], $odp['a'], $odp['txt'], $odp['tc'] ? 'TC' : ''));
+                // 'pakiet' (surowa odpowiedź) — dla typów, których DnsPakiet::parsuj nie dekoduje (PTR).
+                $zapisz($f['z'], self::wynik('odp', $odp['rcode'], $odp['a'], $odp['txt'], $odp['tc'] ? 'TC' : '') + ['pakiet' => $buf]);
             }
         }
 

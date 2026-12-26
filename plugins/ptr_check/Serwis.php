@@ -45,6 +45,9 @@ class Serwis
     /** @var callable(string): string */
     private $forwardLookup;
 
+    /** Przebieg pyta DNS równolegle (gdy nie wstrzyknięto własnych lookupów). */
+    private bool $rownolegle;
+
     /**
      * @param (callable(): list<string>)|null   $zbierzIp
      * @param (callable(string): string)|null   $ptrLookup     zwraca PTR albo '' gdy brak; może rzucić BladDns (resolver nie odpowiedział)
@@ -67,6 +70,7 @@ class Serwis
         $this->ptrResolver  = $ptrResolver ?? new PtrResolver();
         $this->zegar        = $zegar ?? static fn (): int => time();
         $this->zbierzIp     = $zbierzIp ?? fn (): array => $this->ipZKlientow();
+        $this->rownolegle   = $ptrLookup === null && $forwardLookup === null;
         $this->ptrLookup    = $ptrLookup ?? function (string $ip): string {
             $wynik = $this->ptrResolver->zapytaj($ip);
             if ($wynik['stan'] === 'blad') {
@@ -75,7 +79,7 @@ class Serwis
 
             return $wynik['stan'] === 'ok' ? (string) $wynik['nazwa'] : '';
         };
-        $this->forwardLookup = $forwardLookup ?? static fn (string $ptr): string => self::dnsForward($ptr);
+        $this->forwardLookup = $forwardLookup ?? fn (string $ptr): string => $this->ptrResolver->adresyWiele([$ptr])['adresy'][$ptr];
     }
 
     /**
@@ -107,8 +111,10 @@ class Serwis
             $problemy   = 0;
             $wiersze    = [];
             $brzegowe   = [];
+            $doSpr      = [];
             $odpytane   = 0;
             $bledyDns   = 0;
+            $przerwano  = false;
             foreach ($ips as $ip) {
                 if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
                     continue;
@@ -118,9 +124,17 @@ class Serwis
                     $brzegowe[] = $ip;
                     continue;
                 }
+                $doSpr[] = $ip;
+            }
+            $ptrLookup     = $this->ptrLookup;
+            $forwardLookup = $this->forwardLookup;
+            if ($this->rownolegle) {
+                [$ptrLookup, $forwardLookup, $przerwano] = $this->odpytajRownolegle($doSpr);
+            }
+            foreach ($doSpr as $ip) {
                 $odpytane++;
                 try {
-                    $wiersze[] = $this->sprawdzIp($ip, $teraz);
+                    $wiersze[] = $this->sprawdzIp($ip, $teraz, $ptrLookup, $forwardLookup);
                 } catch (BladDns) {
                     // Resolver nie odpowiedział dla tego IP — pomijamy je: bez wiersza,
                     // bez incydentu, poprzedni stan w mcs_ptr_ip zostaje nietknięty.
@@ -138,6 +152,9 @@ class Serwis
             $incydenty = $this->zapiszIp($teraz, $wiersze);
             $zapisanoWyniki = $wiersze !== [] || $brzegowe !== [];
 
+            if ($przerwano) {
+                throw new \RuntimeException(sprintf('ptr_check: resolver DNS nie odpowiada — przebieg przerwany (bez odpowiedzi %d z %d)', $bledyDns, $odpytane));
+            }
             if ($odpytane > 0 && $bledyDns * 2 > $odpytane) {
                 // Większość zapytań DNS się nie udała — wynik byłby niemiarodajny.
                 // Poprawne wyniki są już zapisane; wyjątek uruchamia ścieżkę błędu (status blad, backoff).
@@ -187,13 +204,57 @@ class Serwis
     }
 
     /**
+     * Najpierw wszystkie PTR, potem forward dla znalezionych nazw. Zwraca lookupy czytające
+     * z pobranych odpowiedzi oraz informację, czy resolver przestał odpowiadać.
+     *
+     * @param list<string> $ips
+     *
+     * @return array{0: callable(string): string, 1: callable(string): string, 2: bool}
+     */
+    private function odpytajRownolegle(array $ips): array
+    {
+        $ptr   = $this->ptrResolver->zapytajWiele($ips);
+        $nazwy = [];
+        if (! $ptr['przerwano']) {
+            foreach ($ptr['wyniki'] as $ip => $w) {
+                $nazwa = trim((string) $w['nazwa']);
+                if ($w['stan'] === 'ok' && $nazwa !== $ip) {
+                    $nazwy[$nazwa] = $nazwa;
+                }
+            }
+        }
+        $forward   = $this->ptrResolver->adresyWiele(array_values($nazwy));
+        $przerwano = $ptr['przerwano'] || $forward['przerwano'];
+
+        return [
+            static function (string $ip) use ($ptr): string {
+                $w = $ptr['wyniki'][$ip];
+                if ($w['stan'] === 'blad') {
+                    throw new BladDns('ptr_check: resolver DNS nie odpowiedział dla ' . $ip);
+                }
+
+                return $w['stan'] === 'ok' ? (string) $w['nazwa'] : '';
+            },
+            // W przerwanym przebiegu brak odpowiedzi nie może udawać „bez forward” (zamyka incydenty).
+            static function (string $nazwa) use ($forward, $przerwano): string {
+                if ($przerwano && (! isset($forward['adresy'][$nazwa]) || isset($forward['bezOdpowiedzi'][$nazwa]))) {
+                    throw new BladDns('ptr_check: brak odpowiedzi forward dla ' . $nazwa);
+                }
+
+                return $forward['adresy'][$nazwa];
+            },
+            $przerwano,
+        ];
+    }
+
+    /**
      * Sprawdzenie jednego IP: PTR + forward. Zwraca wiersz do zapisu.
      *
      * @return array{ip: string, ptr: ?string, forward_ip: ?string, status: string, problem_opis: string, waga: string, kategoria: string, sprawdzone_at: string}
      */
-    public function sprawdzIp(string $ip, int $teraz): array
+    public function sprawdzIp(string $ip, int $teraz, ?callable $ptrLookup = null, ?callable $forwardLookup = null): array
     {
-        $ptr = trim(($this->ptrLookup)($ip));
+        $ptr = trim(($ptrLookup ?? $this->ptrLookup)($ip));
         if ($ptr === '' || $ptr === $ip) {
             return [
                 'ip' => $ip, 'ptr' => null, 'forward_ip' => null,
@@ -201,7 +262,7 @@ class Serwis
                 'waga' => 'medium', 'kategoria' => 'dns', 'sprawdzone_at' => self::fmt($teraz),
             ];
         }
-        $forward = trim(($this->forwardLookup)($ptr));
+        $forward = trim(($forwardLookup ?? $this->forwardLookup)($ptr));
         if ($forward === '' || ! filter_var($forward, FILTER_VALIDATE_IP)) {
             // PTR wskazuje na nazwę bez rekordu A — typowy stan u małego ISP, nie incydent.
             return [
@@ -465,13 +526,6 @@ class Serwis
             'problemy'   => $problemy ?? 0,
             'blad'       => $blad !== null ? mb_substr($blad, 0, 2000) : null,
         ]);
-    }
-
-    private static function dnsForward(string $ptr): string
-    {
-        $ip = @gethostbyname($ptr);
-
-        return is_string($ip) ? $ip : '';
     }
 
     public static function fmt(int $ts): string
