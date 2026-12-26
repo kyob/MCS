@@ -24,6 +24,9 @@ use Config\Database;
  */
 class DnsblSerwis extends EnrichmentSerwisBaza
 {
+    /** Tyle kolejnych adresów bez odpowiedzi żadnej strefy przerywa skan (martwy resolver). */
+    private const MAX_BLEDOW_Z_RZEDU = 5;
+
     private DnsblClient $client;
     private EnrichmentDnsblModel $enrichment;
     private DnsblWierszeModel $wiersze;
@@ -234,12 +237,26 @@ class DnsblSerwis extends EnrichmentSerwisBaza
         $listed = 0;
         $inc    = 0;
         $ok     = 0;
+        $bledy  = 0;
+        $blad   = null;
 
         foreach ($ips as $ip) {
             $wynik = $this->szkieletSprawdz($ip, true, ['zakres' => $zakres, 'import_id' => $importId, 'cache_mapa' => $cacheMapa]);
             if (! $wynik['ok']) {
+                // Błąd nic nie zapisuje, więc przerwanie nie zmienia znanych listingów.
+                if (++$bledy >= self::MAX_BLEDOW_Z_RZEDU) {
+                    $blad = sprintf(
+                        'DNSBL: skan przerwany — brak odpowiedzi dla %d kolejnych adresów (sprawdzono %d z %d). Sprawdź resolver DNS.',
+                        $bledy,
+                        $ok,
+                        count($ips),
+                    );
+                    break;
+                }
+
                 continue;
             }
+            $bledy = 0;
             $ok++;
             if (! empty($wynik['wynik']['listed_any'])) {
                 $listed++;
@@ -248,12 +265,12 @@ class DnsblSerwis extends EnrichmentSerwisBaza
         }
 
         return [
-            'ok'         => true,
+            'ok'         => $blad === null,
             'zakres'     => $zakres,
             'sprawdzono' => $ok,
             'listed'     => $listed,
             'incydenty'  => $inc,
-            'blad'       => null,
+            'blad'       => $blad,
         ];
     }
 

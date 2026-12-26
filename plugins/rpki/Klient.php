@@ -53,7 +53,7 @@ class Klient
         $url = $this->baza . '/rpki-validation/data.json?resource=AS' . rawurlencode($asn) . '&prefix=' . rawurlencode($prefix);
         $r   = $this->get($url);
         if (! $r['ok']) {
-            return ['ok' => false, 'status' => null, 'roa_origin' => null, 'roa_maxlen' => null, 'blad' => $r['blad']];
+            return ['ok' => false, 'status' => null, 'roa_origin' => null, 'roa_maxlen' => null, 'blad' => $r['blad'], 'transport' => ! empty($r['transport'])];
         }
         $json = json_decode($r['body'], true);
         $data = is_array($json) ? ($json['data'] ?? null) : null;
@@ -110,7 +110,7 @@ class Klient
         $url = $this->baza . '/routing-status/data.json?resource=' . rawurlencode($prefix) . '&min_peers_seeing=0';
         $r   = $this->get($url);
         if (! $r['ok']) {
-            return ['ok' => false, 'announced' => null, 'ris_peers' => null, 'ris_total' => null, 'blad' => $r['blad']];
+            return ['ok' => false, 'announced' => null, 'ris_peers' => null, 'ris_total' => null, 'blad' => $r['blad'], 'transport' => ! empty($r['transport'])];
         }
         $json = json_decode($r['body'], true);
         $data = is_array($json) ? ($json['data'] ?? null) : null;
@@ -156,7 +156,13 @@ class Klient
             return $r;
         }
 
-        return ($this->http)($url, $this->timeout);
+        $druga = ($this->http)($url, $this->timeout);
+        // http_code 0 = brak odpowiedzi HTTP (timeout, brak połączenia); obie próby => usługa nie odpowiada
+        if (! $druga['ok'] && $r['http_code'] === 0 && $druga['http_code'] === 0) {
+            $druga['transport'] = true;
+        }
+
+        return $druga;
     }
 
     /**

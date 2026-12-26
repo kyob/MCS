@@ -48,10 +48,20 @@ class Plugin implements SourcePluginInterface
         // Stary skan odpytuje wszystkie IP (4805 IP × strefy, ok. 23 min), więc nie może iść przy
         // każdym przebiegu crona. Odstęp liczony osobno dla zakresu lms i as.
         $interwal = max(1, OpcjeMcs::int('mcs.dnsbl.skanLmsCoGodzin'));
-        if ($zakres !== 'none' && ! self::czyPoraNaStarySkan($zakres, $this->ostatnieUdaneSkany(), time(), $interwal)) {
+        if ($zakres !== 'none' && ! self::czyPoraNaStarySkan($zakres, $this->ostatnieSkany('ok'), time(), $interwal)) {
             $this->aktualizujHealth(
                 ! $e3['fala'],
                 $this->zHealthSkanera('skan ' . $zakres . ': pominięto (odstęp ' . $interwal . ' h)', $e3),
+            );
+
+            return;
+        }
+
+        // Nieudany skan nie zapisuje `ok`, więc bez tego ruszałby przy każdym cronie co 15 minut.
+        if ($zakres !== 'none' && ! self::czyPoraNaStarySkan($zakres, $this->ostatnieSkany('blad'), time(), 1)) {
+            $this->aktualizujHealth(
+                false,
+                $this->zHealthSkanera('skan ' . $zakres . ': ostatnia próba nieudana, ponowienie po 1 h', $e3),
             );
 
             return;
@@ -69,6 +79,9 @@ class Plugin implements SourcePluginInterface
 
         try {
             $wynik = $this->serwis->skanuj($importId, $zakres);
+            if (! $wynik['ok']) {
+                throw new RuntimeException((string) $wynik['blad']);
+            }
             $msg   = sprintf(
                 'DNSBL OK zakres=%s sprawdzono=%d listed=%d incydenty=%d strefy=%s',
                 $wynik['zakres'],
@@ -108,16 +121,16 @@ class Plugin implements SourcePluginInterface
     }
 
     /**
-     * Ostatnie udane przebiegi starego skanu (mcs_importy), od najnowszego.
+     * Ostatnie przebiegi starego skanu o danym statusie (mcs_importy), od najnowszego.
      *
      * @return list<array{ts: int, zakres: string}>
      */
-    private function ostatnieUdaneSkany(): array
+    private function ostatnieSkany(string $status): array
     {
         $wiersze = Database::connect()->table('mcs_importy')
             ->select('rozpoczeto_at, meta_json')
             ->where('zrodlo', $this->zrodlo())
-            ->where('status', 'ok')
+            ->where('status', $status)
             ->orderBy('rozpoczeto_at', 'DESC')
             ->limit(20)
             ->get()

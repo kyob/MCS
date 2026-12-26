@@ -198,6 +198,41 @@ final class DnsblSerwisSkanBatchTest extends CIUnitTestCase
         $this->assertNotSame('', (string) ($listy['uceprotect1']['error'] ?? ''));
     }
 
+    public function testMartwyResolverPrzerywaSkanINieRuszaListingow(): void
+    {
+        $listuje = static fn (string $fqdn): array => str_starts_with($fqdn, '1.70.231.91.') ? ['127.0.0.2'] : [];
+        $this->serwis($listuje)->skanuj(null, 'as');
+        $przed = $this->db->table('mcs_enrichment_dnsbl')->orderBy('ip')->get()->getResultArray();
+
+        putenv('mcs.as.cidry=91.231.70.0/28');
+        $_ENV['mcs.as.cidry'] = '91.231.70.0/28';
+        $zapytania = 0;
+        $wynik     = $this->serwis(static function () use (&$zapytania): bool {
+            $zapytania++;
+
+            return false;
+        })->skanuj(null, 'as');
+
+        $this->assertFalse($wynik['ok']);
+        $this->assertStringContainsString('przerwany', (string) $wynik['blad']);
+        $this->assertSame(10, $zapytania, '5 adresów × 2 strefy z 16 adresów');
+        $this->assertSame($przed, $this->db->table('mcs_enrichment_dnsbl')->orderBy('ip')->get()->getResultArray());
+        $this->assertSame(2, $this->db->table('mcs_dnsbl_wiersze')->where('listed', 1)->countAllResults());
+    }
+
+    public function testBledyNiekolejneNiePrzerywajaSkanu(): void
+    {
+        putenv('mcs.as.cidry=91.231.70.0/28');
+        $_ENV['mcs.as.cidry'] = '91.231.70.0/28';
+        // co piąty adres odpowiada: nigdy 5 błędów z rzędu
+        $wynik = $this->serwis(static function (string $fqdn) {
+            return ((int) $fqdn) % 5 === 4 ? [] : false;
+        })->skanuj(null, 'as');
+
+        $this->assertTrue($wynik['ok']);
+        $this->assertSame(3, $wynik['sprawdzono']);
+    }
+
     /**
      * @param callable(string): list<string>|false $resolver
      */
