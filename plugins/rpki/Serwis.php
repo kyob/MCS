@@ -12,7 +12,8 @@ use Config\Database;
 /**
  * Przebieg pluginu rpki: raz na 1 h walidacja ROA (RIPEstat/routinator) + widoczność RIS
  * dla każdego prefiksu własnego AS (as_cidry). Timeout/błąd API na jednym prefiksie nie
- * przerywa reszty — zapisujemy udane, w msg raportujemy API błędy.
+ * przerywa reszty — zapisujemy udane, w msg raportujemy API błędy. Wyjątek: brak odpowiedzi
+ * HTTP w obu próbach (usługa milczy) przerywa pętlę — reszta prefiksów czeka na następny przebieg.
  *
  * Problem per prefiks: RPKI invalid (critical, hijack), brak ogłoszenia w BGP (high),
  * widoczność RIS < 50% peerów (high). Problemy → incydenty.
@@ -88,15 +89,24 @@ class Serwis
             $problemy = 0;
             $wiersze  = [];
             $bledyApi = [];
-            foreach ($cidry as $prefix) {
+            $przerwano = '';
+            foreach (array_values($cidry) as $nr => $prefix) {
                 $roa = $this->klient->walidacjaRoa($asn, $prefix);
                 if (! $roa['ok']) {
                     $bledyApi[] = 'RIPEstat rpki-validation ' . $prefix . ': ' . $roa['blad'];
+                    if (! empty($roa['transport'])) {
+                        $przerwano = self::opisPrzerwania(count($cidry) - $nr - 1);
+                        break;
+                    }
                     continue;
                 }
                 $rs = $this->klient->routingStatus($prefix);
                 if (! $rs['ok']) {
                     $bledyApi[] = 'RIPEstat routing-status ' . $prefix . ': ' . $rs['blad'];
+                    if (! empty($rs['transport'])) {
+                        $przerwano = self::opisPrzerwania(count($cidry) - $nr - 1);
+                        break;
+                    }
                     continue;
                 }
 
@@ -125,7 +135,7 @@ class Serwis
             if ($wiersze === []) {
                 throw new \RuntimeException(
                     $bledyApi !== []
-                        ? implode('; ', $bledyApi)
+                        ? implode('; ', $bledyApi) . $przerwano
                         : 'rpki: brak wyników walidacji',
                 );
             }
@@ -135,9 +145,10 @@ class Serwis
             $zapisanoIncydenty = $incydenty;
             if ($bledyApi !== []) {
                 throw new \RuntimeException(sprintf(
-                    'rpki: API błędy=%d (%s)',
+                    'rpki: API błędy=%d (%s)%s',
                     count($bledyApi),
                     implode('; ', array_slice($bledyApi, 0, 3)),
+                    $przerwano,
                 ));
             }
 
@@ -188,6 +199,11 @@ class Serwis
 
             return ['status' => 'blad', 'msg' => $msg];
         }
+    }
+
+    private static function opisPrzerwania(int $pominiete): string
+    {
+        return $pominiete > 0 ? ' — RIPEstat nie odpowiada, niesprawdzone prefiksy: ' . $pominiete : '';
     }
 
     /**
