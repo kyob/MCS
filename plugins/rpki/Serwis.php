@@ -13,7 +13,7 @@ use Config\Database;
  * Przebieg pluginu rpki: raz na 1 h walidacja ROA (RIPEstat/routinator) + widoczność RIS
  * dla każdego prefiksu własnego AS (as_cidry). Timeout/błąd API na jednym prefiksie nie
  * przerywa reszty — zapisujemy udane, w msg raportujemy API błędy. Wyjątek: brak odpowiedzi
- * HTTP w obu próbach (usługa milczy) przerywa pętlę — reszta prefiksów czeka na następny przebieg.
+ * HTTP dla dwóch prefiksów z rzędu (usługa milczy) przerywa pętlę — reszta czeka na następny przebieg.
  *
  * Problem per prefiks: RPKI invalid (critical, hijack), brak ogłoszenia w BGP (high),
  * widoczność RIS < 50% peerów (high). Problemy → incydenty.
@@ -22,6 +22,8 @@ class Serwis
 {
     public const ZRODLO = 'rpki';
 
+    /** Jeden stale wolny prefiks nie może wstrzymać następnych; dwa z rzędu = usługa milczy. */
+    private const MAX_MILCZACYCH_Z_RZEDU = 2;
     private const MIN_ODSTEP_S = 3600;
     private const MAX_BACKOFF_S = 86400;
 
@@ -90,11 +92,13 @@ class Serwis
             $wiersze  = [];
             $bledyApi = [];
             $przerwano = '';
+            $milczace  = 0;
             foreach (array_values($cidry) as $nr => $prefix) {
                 $roa = $this->klient->walidacjaRoa($asn, $prefix);
                 if (! $roa['ok']) {
                     $bledyApi[] = 'RIPEstat rpki-validation ' . $prefix . ': ' . $roa['blad'];
-                    if (! empty($roa['transport'])) {
+                    $milczace   = empty($roa['transport']) ? 0 : $milczace + 1;
+                    if ($milczace >= self::MAX_MILCZACYCH_Z_RZEDU) {
                         $przerwano = self::opisPrzerwania(count($cidry) - $nr - 1);
                         break;
                     }
@@ -103,13 +107,15 @@ class Serwis
                 $rs = $this->klient->routingStatus($prefix);
                 if (! $rs['ok']) {
                     $bledyApi[] = 'RIPEstat routing-status ' . $prefix . ': ' . $rs['blad'];
-                    if (! empty($rs['transport'])) {
+                    $milczace   = empty($rs['transport']) ? 0 : $milczace + 1;
+                    if ($milczace >= self::MAX_MILCZACYCH_Z_RZEDU) {
                         $przerwano = self::opisPrzerwania(count($cidry) - $nr - 1);
                         break;
                     }
                     continue;
                 }
 
+                $milczace = 0;
                 [$problem, $opis, $waga, $kategoria, $kluczProblemu] = $this->ocen($roa, $rs);
                 if ($problem) {
                     $problemy++;

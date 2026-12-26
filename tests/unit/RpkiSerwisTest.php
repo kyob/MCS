@@ -80,7 +80,7 @@ final class RpkiSerwisTest extends CIUnitTestCase
     {
         $http = static function (string $url): array {
             if (str_contains($url, '1.0.0.0')) {
-                return ['ok' => false, 'http_code' => 500, 'body' => '', 'blad' => 'HTTP 500'];
+                return ['ok' => false, 'http_code' => 0, 'body' => '', 'blad' => 'Operation timed out'];
             }
 
             if (str_contains($url, 'rpki-validation')) {
@@ -122,7 +122,7 @@ final class RpkiSerwisTest extends CIUnitTestCase
             $wywolania = [];
             $http      = static function (string $url) use (&$wywolania, $milczy): array {
                 $wywolania[] = $url;
-                if (str_contains($url, '2.0.0.0') && str_contains($url, $milczy)) {
+                if (! str_contains($url, '1.0.0.0') && str_contains($url, $milczy)) {
                     return ['ok' => false, 'http_code' => 0, 'body' => '', 'blad' => 'Operation timed out'];
                 }
 
@@ -132,11 +132,11 @@ final class RpkiSerwisTest extends CIUnitTestCase
                 ]]), 'blad' => ''];
             };
 
-            $wynik = $this->serwis($http, ['1.0.0.0/24', '2.0.0.0/24', '3.0.0.0/24'])->uruchom();
+            $wynik = $this->serwis($http, ['1.0.0.0/24', '2.0.0.0/24', '3.0.0.0/24', '4.0.0.0/24'])->uruchom();
 
             $this->assertSame('blad', $wynik['status'], $wynik['msg']);
             $this->assertStringContainsString('zapisano prefiksy=1', $wynik['msg']);
-            $this->assertSame([], array_filter($wywolania, static fn (string $u): bool => str_contains($u, '3.0.0.0')));
+            $this->assertSame([], array_filter($wywolania, static fn (string $u): bool => str_contains($u, '4.0.0.0')));
             $this->assertSame(['1.0.0.0/24'], array_column($this->db->table('mcs_rpki_prefiksy')->get()->getResultArray(), 'prefix'));
             $this->assertNull($this->db->table('mcs_rpki_stan')->get()->getRowArray()['ostatnie_ok_at']);
         }
